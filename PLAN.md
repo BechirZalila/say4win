@@ -8,10 +8,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Étape 8 : mises à jour |
-| Statut de l'étape | En cours |
-| Dernière étape terminée | Étape 7 : installateur |
-| Prochaine action | Vérifier la CI (mise à jour silencieuse réelle), puis contrôle manuel avec une *Release* simulée |
+| Étape en cours | Aucune |
+| Statut de l'étape | Étape 8 terminée, en attente du feu vert pour l'étape 9 |
+| Dernière étape terminée | Étape 8 : mises à jour |
+| Prochaine action | Demander le feu vert pour l'étape 9 (recette et première publication) |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -227,17 +227,17 @@ Statut : **Validée**
 
 ### Étape 8 : mises à jour
 
-Statut : **En cours**
+Statut : **Terminée, en attente du feu vert**
 
-- [ ] Module `mises_a_jour` : version publiée (API GitHub), comparaison avec
+- [x] Module `mises_a_jour` : version publiée (API GitHub), comparaison avec
       `__version__`, téléchargement, contrôle SHA-256, lancement de l'installateur
       (CONCEPTION.md, 6.4).
-- [ ] Menu : case « Rechercher les mises à jour », « Rechercher maintenant », « Installer
+- [x] Menu : case « Rechercher les mises à jour », « Rechercher maintenant », « Installer
       la version X » ; paramètre `mises_a_jour` ; notifications ; recherche au démarrage
       puis toutes les 24 heures.
-- [ ] Installateur : option de relance et attente de la fin de say4win ; mise à jour sans
+- [x] Installateur : option de relance et attente de la fin de say4win ; mise à jour sans
       toucher à « Lancer au démarrage ».
-- [ ] CI : fichier `.sha256` publié avec l'installateur dans la *Release*.
+- [x] CI : fichier `.sha256` publié avec l'installateur dans la *Release*.
 - Tests : comparaison de versions, réponse de l'API simulée, empreinte fausse refusée,
   menu, aucune lecture interrompue sans clic ; dans la CI, mise à jour silencieuse réelle
   avec relance.
@@ -264,6 +264,23 @@ Statut : À faire (après la publication de 0.1.0)
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-16** : étape 8 terminée (ajoutée à la demande de l'utilisateur ; l'ancienne
+  étape 8 devient 9, la signature SignPath devient 10, CONCEPTION.md 6.3 et 6.4).
+  `mises_a_jour.py` : dernière *Release* par l'API GitHub (404 compris comme « aucune »,
+  brouillons et préversions ignorés), comparaison de versions (`.dev0` avant la finale),
+  téléchargement avec contrôle SHA-256 (fichier supprimé si l'empreinte diffère),
+  installateur lancé détaché avec `/SILENT /MERGETASKS=!demarrage /RELANCER /ATTENDRE=pid`,
+  recherche 30 s après le démarrage puis toutes les 24 h ; variable
+  `SAY4WIN_URL_MISES_A_JOUR` pour une *Release* simulée. Menu : sous-menu « Mises à
+  jour » (case et « Rechercher maintenant »), entrée « Installer la version X » ; champ
+  `mises_a_jour` ; six notifications FR/EN ; copie non installée : ouverture de la page.
+  `say4win.iss` : attente du processus (OpenProcess, WaitForSingleObject) et relance.
+  `installateur.py` écrit le `.sha256`, publié avec l'installateur. Tests : 361 par défaut,
+  6 d'installation réelle dans la CI dont une mise à jour silencieuse avec relance, 1 réseau
+  (GitHub). Contrôle manuel confirmé par l'utilisateur avec une *Release* simulée par un
+  serveur local. Aucun nouvel incident au journal de bord. Commits cf96de8 et celui de
+  clôture.
 
 - **2026-12-16** : étape 7 terminée. `installer/say4win.iss` (UTF-8 avec BOM, fins de ligne
   CRLF) : installation par utilisateur dans `{userpf}\say4win` sans droits administrateur,
