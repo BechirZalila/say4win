@@ -1,0 +1,327 @@
+# say4win : document de conception (version 1)
+
+Statut : **validé**, décisions du 16 décembre 2026 reportées (section 10).
+
+Cible : **Windows 11** uniquement.
+
+## 1. Objectif
+
+Reproduire sous Windows la lecture vocale du texte sélectionné de macOS (Option+Échap) :
+on sélectionne un texte dans n'importe quelle application, on appuie sur un raccourci
+global, et le texte est lu à voix haute. La langue est détectée automatiquement et la voix
+change quand le texte passe d'une langue à l'autre. Un second appui arrête la lecture.
+
+La synthèse utilise le service de lecture à voix haute de Microsoft Edge par la
+bibliothèque `edge-tts`.
+
+## 2. Périmètre de la version 1
+
+### Dans la version 1
+
+| Fonction | Détail |
+|---|---|
+| Raccourci global | Un raccourci configurable lance la lecture de la sélection ; un nouvel appui pendant la lecture l'arrête. |
+| Capture de la sélection | Par simulation de copie, avec sauvegarde et restauration du presse-papiers (section 4.2). |
+| Détection de langue | Par phrase, restreinte aux langues activées par l'utilisateur (section 4.3). |
+| Changement de voix | Une voix par langue ; les phrases consécutives de même langue sont lues d'un seul tenant. |
+| Lecture | Segment par segment, le segment suivant étant synthétisé pendant la lecture du précédent. |
+| Icône de la zone de notification | Menu : état, choix de la voix par langue, débit, langues actives, lancement au démarrage, ouvrir les paramètres, quitter. |
+| Paramètres | Fichier JSON dans `%APPDATA%\say4win\`, relu à chaud après modification depuis le menu. |
+| Lancement au démarrage | Clé `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, sans droits administrateur. |
+| Instance unique | Un mutex nommé empêche deux instances concurrentes. |
+| Notifications | Notification Windows en cas d'échec (pas de réseau, sélection vide, voix inconnue). |
+| Interface bilingue | Menus, notifications et installateur en français et en anglais, selon la langue de Windows, modifiable dans les paramètres. |
+| Installation | Assistant d'installation par utilisateur, sans droits administrateur (section 6). |
+| Dépôt public | GitHub, licence MIT, README avec mention claire de l'envoi du texte à Microsoft. |
+
+### Hors version 1 (pistes pour la suite)
+
+- Capture par UI Automation, sans passer par le presse-papiers.
+- Lecture en flux à l'intérieur d'un segment (premier son plus rapide sur les longs paragraphes).
+- Repli hors ligne sur les voix OneCore de Windows quand le réseau manque.
+- Fenêtre de paramètres complète (changement du raccourci à la souris, écoute d'essai des voix).
+- Surlignage du passage lu, pause et reprise, lecture du presse-papiers sans sélection.
+- Exécutable signé (voir section 6.3).
+- Mise à jour automatique.
+
+## 3. Architecture
+
+```
+┌──────────────┐   appui    ┌─────────────┐  texte   ┌──────────────┐
+│  Raccourci   │──────────► │  Capture    │────────► │ Segmentation │
+│  (Win32)     │            │ sélection   │          │ + langue     │
+└──────────────┘            └─────────────┘          └──────┬───────┘
+       ▲                                                    │ segments (langue, texte)
+       │ arrêt                                              ▼
+┌──────┴───────┐  paramètres ┌─────────────┐  MP3    ┌──────────────┐
+│ Icône + menu │◄──────────► │ Paramètres  │         │  Synthèse    │
+│  (pystray)   │             │   (JSON)    │         │  edge-tts    │
+└──────────────┘             └─────────────┘         └──────┬───────┘
+                                                            │ file d'attente
+                                                            ▼
+                                                     ┌──────────────┐
+                                                     │   Lecture    │
+                                                     │   audio      │
+                                                     └──────────────┘
+```
+
+### Fils d'exécution
+
+- **Fil principal** : boucle de messages Win32 qui reçoit `WM_HOTKEY`.
+- **Fil de l'icône** : boucle de `pystray`.
+- **Fil asyncio** : synthèse `edge-tts` et pilotage de la lecture. Chaque lecture est une
+  tâche annulable ; l'arrêt annule la tâche, vide la file et coupe le son.
+
+Les fils communiquent par une file thread-safe (`asyncio.run_coroutine_threadsafe`).
+
+### Modules
+
+```
+src/say4win/
+  __main__.py      point d'entrée, instance unique, démarrage des fils
+  hotkey.py        enregistrement du raccourci et boucle de messages
+  selection.py     capture de la sélection par le presse-papiers
+  langues.py       découpage en phrases, détection, regroupement
+  synthese.py      appels edge-tts, file de segments, annulation
+  lecture.py       décodage MP3 et sortie audio
+  tray.py          icône et menu
+  parametres.py    lecture, validation et écriture du JSON
+  demarrage.py     clé Run du registre
+  notifications.py messages à l'utilisateur
+```
+
+## 4. Conception détaillée
+
+### 4.1 Raccourci global
+
+- `RegisterHotKey` avec `MOD_NOREPEAT`, sur le fil principal.
+- Si le raccourci est déjà pris par une autre application, notification et icône en état
+  d'alerte ; l'utilisateur en choisit un autre dans le fichier de paramètres.
+- Alt+Échap, l'équivalent direct de Option+Échap, est réservé par Windows au changement de
+  fenêtre.
+- Raccourci par défaut : **Ctrl+Alt+Espace**, modifiable dans les paramètres.
+
+### 4.2 Capture de la sélection
+
+Séquence :
+
+1. Attendre le relâchement des touches du raccourci (sinon Ctrl+C devient Ctrl+Alt+C).
+2. Sauvegarder le contenu du presse-papiers (tous les formats simples) et relever
+   `GetClipboardSequenceNumber`.
+3. Envoyer la copie par `SendInput` : Ctrl+C, ou Ctrl+Shift+C si la fenêtre au premier plan
+   est un terminal (classes `ConsoleWindowClass`, `CASCADIA_HOSTING_WINDOW_CLASS`, mintty),
+   où Ctrl+C interromprait le programme.
+4. Attendre le changement du numéro de séquence (délai maximal 400 ms).
+5. Lire le texte Unicode, puis restaurer le contenu sauvegardé.
+6. Sans changement du numéro de séquence : aucune sélection, notification discrète.
+
+Le texte copié est marqué avec le format `ExcludeClipboardContentFromMonitorProcessing` pour
+ne pas encombrer l'historique du presse-papiers (Win+V).
+
+Limite connue : une application lancée en administrateur ne reçoit pas les touches simulées
+d'une application non élevée. Documentée dans le README, sans contournement en version 1.
+
+### 4.3 Découpage et détection de langue
+
+- Normalisation : espaces multiples réduites, retours à la ligne simples dans un paragraphe
+  remplacés par des espaces (texte copié depuis un PDF).
+- Découpage en phrases par expression régulière sur la ponctuation finale (`.`, `!`, `?`,
+  `…`, `؟`, `。`) et les sauts de paragraphe.
+- Détection par phrase avec **lingua-py** (`lingua-language-detector`), construite sur les
+  seules langues activées, ce qui la rend plus rapide et plus fiable.
+- Phrase de moins de 20 caractères ou détection peu sûre (confiance sous 0,5) : elle prend la
+  langue de la phrase précédente, ou de la suivante en début de texte.
+- Les phrases consécutives de même langue forment un segment. Un segment dépasse rarement
+  quelques centaines de caractères ; au-delà de 2000, il est coupé à une frontière de phrase.
+- Le premier segment est limité à sa première phrase pour réduire l'attente avant le premier son.
+
+Un mot étranger isolé dans une phrase ne fait pas changer de voix. C'est aussi le
+comportement de macOS.
+
+Langues activées par défaut et voix associées :
+
+| Langue | Variante | Voix par défaut | Autre voix de la variante |
+|---|---|---|---|
+| Français | fr-FR | `fr-FR-DeniseNeural` | `fr-FR-HenriNeural` |
+| Anglais | en-US | `en-US-AriaNeural` | `en-US-GuyNeural` |
+| Arabe | ar-TN | `ar-TN-ReemNeural` | `ar-TN-HediNeural` |
+
+L'utilisateur peut activer d'autres langues et choisir pour chacune n'importe quelle voix de
+cette langue, toutes variantes régionales confondues (par exemple `fr-CA`, `en-GB`,
+`ar-EG`), depuis le menu ou le fichier de paramètres.
+
+Langue de repli quand rien n'est détecté : la première de la liste.
+
+### 4.4 Synthèse
+
+- `edge_tts.Communicate(texte, voix, rate=débit)` pour chaque segment, MP3 24 kHz mono.
+- Au plus deux segments synthétisés d'avance, pour ne pas solliciter le service inutilement
+  quand l'utilisateur arrête la lecture.
+- Échec réseau : deux nouvelles tentatives (attente 0,5 s puis 1 s), puis notification.
+- Débit réglable de -50 % à +100 % (réglage global en version 1).
+
+### 4.5 Lecture audio
+
+- Décodage MP3 en mémoire et sortie sur le périphérique par défaut avec **pyminiaudio**
+  (licence MIT, roues précompilées pour Windows, pas de dépendance à ffmpeg).
+- Chaque segment est lu dès que sa synthèse est complète ; l'arrêt coupe le flux
+  immédiatement.
+
+### 4.6 Icône et menu
+
+```
+say4win : prêt                      (ou : lecture en cours / erreur)
+──────────────
+Lire la sélection        Ctrl+Alt+Espace
+Arrêter la lecture
+──────────────
+Voix ▸        Français ▸   ● Denise   ○ Henri   ○ Vivienne (multilingue) …
+              Anglais  ▸   ● Aria     ○ Guy     …
+              …
+Langues actives ▸  ☑ Français  ☑ Anglais  ☐ Arabe …
+Débit ▸            ○ -25 %  ● normal  ○ +25 %  ○ +50 %
+──────────────
+☑ Lancer au démarrage de Windows
+Ouvrir le fichier de paramètres
+Ouvrir le dossier des journaux
+──────────────
+À propos
+Quitter
+```
+
+La liste des voix vient de `edge_tts.list_voices()`, mise en cache dans `%APPDATA%\say4win\`
+et rafraîchie une fois par semaine. Le menu ne propose par langue que les voix de cette
+langue (une dizaine au plus), en commençant par la région principale.
+
+### 4.7 Paramètres
+
+`%APPDATA%\say4win\parametres.json` :
+
+```json
+{
+  "version": 1,
+  "raccourci": "ctrl+alt+space",
+  "langues": ["fr", "en", "ar"],
+  "voix": {"fr": "fr-FR-DeniseNeural", "en": "en-US-AriaNeural", "ar": "ar-TN-ReemNeural"},
+  "debit": "+0%",
+  "demarrage_auto": true,
+  "interface": "auto"
+}
+```
+
+`interface` vaut `auto` (langue de Windows : français si elle est française, anglais
+sinon), `fr` ou `en`.
+
+### 4.7 bis Traductions
+
+Les textes de l'interface sont dans `src/say4win/i18n/fr.json` et `en.json`, accessibles
+par une fonction `t("cle")`. Aucun texte affiché n'est écrit en dur dans le code. Inno
+Setup gère nativement le français et l'anglais pour l'assistant d'installation.
+
+- Valeurs invalides : valeur par défaut pour le champ fautif et notification, sans refuser
+  de démarrer.
+- Le fichier est surveillé : une modification à la main est prise en compte sans relancer
+  l'application (y compris le changement de raccourci).
+- La case « Lancer au démarrage » reflète l'état réel de la clé du registre, pas seulement
+  le fichier.
+
+### 4.8 Journaux
+
+`%LOCALAPPDATA%\say4win\logs\say4win.log`, rotation à 1 Mo, trois fichiers. Le texte lu n'y
+est **jamais** écrit, seulement sa longueur et les langues détectées.
+
+## 5. Choix techniques
+
+| Besoin | Choix | Licence |
+|---|---|---|
+| Langage | Python 3.12 | PSF |
+| Synthèse | `edge-tts` | LGPL-3.0 |
+| Détection de langue | `lingua-language-detector` | Apache-2.0 |
+| Lecture audio | `miniaudio` (pyminiaudio) | MIT |
+| Icône | `pystray` + `Pillow` | LGPL-3.0, MIT-CMU |
+| Win32 (raccourci, presse-papiers, registre) | `pywin32` | PSF |
+| Notifications | `win11toast` ou API Win32 de `pystray` | à choisir |
+| Empaquetage | PyInstaller (mode dossier) | GPL avec exception, sans effet sur l'app |
+| Installateur | Inno Setup | licence libre propre |
+
+Python est retenu parce que `edge-tts` est la bibliothèque de référence pour ce service ; un
+portage C# existe mais il est moins suivi.
+
+**Compatibilité MIT** : le code de say4win est sous MIT. Les dépendances LGPL (`edge-tts`,
+`pystray`) sont distribuées telles quelles dans le dossier de l'application, en tant que
+bibliothèques remplaçables, avec leurs licences dans `licenses/`. Le mode dossier de
+PyInstaller (pas le fichier unique) facilite ce remplacement. Les licences sont à revérifier
+au moment de la première publication.
+
+## 6. Distribution
+
+### 6.1 Dépôt
+
+```
+say4win/
+  src/say4win/          code
+  tests/                tests unitaires (découpage, détection, paramètres)
+  installer/            script Inno Setup, icônes
+  .github/workflows/    construction de l'installateur sur étiquette vX.Y.Z
+  pyproject.toml
+  LICENSE               MIT
+  README.md             en anglais : usage, confidentialité, limites connues
+  README.fr.md          version française du README
+  CONCEPTION.md         ce document
+```
+
+### 6.2 Installateur
+
+- Installation par utilisateur dans `%LOCALAPPDATA%\Programs\say4win`, sans droits
+  administrateur.
+- Pages de l'assistant : licence, dossier, options (« lancer au démarrage », « créer un
+  raccourci dans le menu Démarrer »), lancement à la fin.
+- Désinstallation propre : programme, clé Run, et en option les paramètres.
+- Construction automatique par GitHub Actions et publication dans les *Releases*.
+
+### 6.3 Signature
+
+Un exécutable non signé déclenche l'avertissement SmartScreen chez les autres
+utilisateurs. La version 1 est publiée non signée, avec une note dans le README. Pour la
+suite, SignPath.io propose une signature gratuite aux projets libres.
+
+## 7. Risques
+
+| Risque | Conséquence | Parade |
+|---|---|---|
+| Microsoft change le protocole du service | Plus aucune synthèse | Mise à jour d'`edge-tts` à chaque version ; message d'erreur explicite renvoyant aux mises à jour |
+| Le service n'est pas une API publique documentée | Usage toléré mais sans garantie, possible blocage | Mention dans le README ; repli hors ligne en version 2 |
+| Envoi du texte à Microsoft | Question de confidentialité | Mention en première page du README et dans « À propos » |
+| Copie simulée mal reçue par certaines applications | Rien n'est lu | Notification « aucune sélection » ; UI Automation en version 2 |
+| Raccourci déjà pris | Raccourci inactif | Détection à l'enregistrement et notification |
+| Faux positifs de l'antivirus sur l'exécutable PyInstaller | Installation bloquée | Mode dossier, signature à terme |
+
+## 8. Critères d'acceptation de la version 1
+
+1. Dans Edge, Word, le Bloc-notes, un PDF ouvert dans Edge et Windows Terminal, sélectionner
+   un paragraphe puis appuyer sur le raccourci le fait lire en moins d'une seconde et demie.
+2. Un paragraphe mêlant une phrase française et une phrase anglaise est lu avec deux voix.
+3. Un second appui coupe la lecture en moins de 200 ms.
+4. Le presse-papiers contient après la lecture ce qu'il contenait avant.
+5. Le choix d'une voix dans le menu s'applique à la lecture suivante et survit au redémarrage.
+6. « Lancer au démarrage » fonctionne après une installation par l'assistant sur un compte
+   sans droits administrateur.
+7. Sans réseau, une notification explique l'échec ; l'application reste active.
+
+## 9. Étapes de réalisation
+
+1. **Prototype** : raccourci, capture, synthèse d'une seule voix, lecture, arrêt.
+2. **Multilingue** : découpage, détection, voix par langue, tests unitaires.
+3. **Icône et paramètres** : menu, JSON surveillé, clé Run, notifications, journaux.
+4. **Distribution** : PyInstaller, Inno Setup, GitHub Actions, README, licences, première
+   *Release*.
+
+## 10. Décisions
+
+| Question | Décision |
+|---|---|
+| Raccourci par défaut | Ctrl+Alt+Espace |
+| Langues et voix par défaut | fr-FR, en-US et ar-TN, langues et voix modifiables dans les paramètres |
+| Nom | say4win (application et dépôt) |
+| Interface | Bilingue français et anglais ; README en anglais (`README.md`) et en français (`README.fr.md`) |
+| Windows | Windows 11 uniquement |
