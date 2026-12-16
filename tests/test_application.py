@@ -354,3 +354,221 @@ def test_message_d_echec_de_synthese_nomme_la_voix(interface_restauree):
     definir_langue("en")
     texte = message("echec_lecture", ErreurSynthese("réseau", "en-US-AriaNeural"))
     assert texte.startswith("Speech synthesis failed with the voice en-US-AriaNeural")
+
+
+# Bascule depuis le menu et états affichés (étape 5)
+
+
+class Etats(list):
+    def __init__(self):
+        super().__init__()
+        self.change = threading.Event()
+
+    def __call__(self, statut):
+        self.append(statut)
+        self.change.set()
+
+    def attendre(self, statut, delai=2):
+        for _ in range(int(delai / 0.01)):
+            if self and self[-1] == statut:
+                return True
+            threading.Event().wait(0.01)
+        return False
+
+
+def test_lancer_lit_un_texte_fourni_et_remplace_la_lecture_en_cours(boucle):
+    lecture = LectureControlee()
+    etats = Etats()
+    bascule = Bascule(lambda: "sélection", lecture, boucle.soumettre, sur_etat=etats)
+    bascule.appui()
+    assert lecture.commencee.wait(2)
+    lecture.commencee.clear()
+    assert bascule.lancer("presse-papiers") == "lecture"
+    assert lecture.annulee.wait(2)
+    assert lecture.commencee.wait(2)
+    assert lecture.textes == ["sélection", "presse-papiers"]
+    # L'annulation de la première lecture n'a pas fait repasser l'état à « prêt ».
+    assert etats == ["lecture", "lecture"]
+
+
+def test_etats_lecture_puis_pret_apres_un_arret(boucle):
+    lecture = LectureControlee()
+    etats = Etats()
+    bascule = Bascule(lambda: "x", lecture, boucle.soumettre, sur_etat=etats)
+    bascule.appui()
+    assert lecture.commencee.wait(2)
+    assert bascule.arreter() is True
+    assert etats.attendre("pret")
+    assert bascule.arreter() is False
+
+
+def test_etat_erreur_apres_un_echec(boucle):
+    etats = Etats()
+    bascule = Bascule(
+        lambda: "x", LectureControlee(RuntimeError("panne")), boucle.soumettre, sur_etat=etats
+    )
+    bascule.appui()
+    assert etats.attendre("erreur")
+
+
+def test_lancer_un_texte_vide_signale_sans_lire(boucle):
+    signalements = Signalements()
+    bascule = Bascule(lambda: None, LectureControlee(), boucle.soumettre, signalements)
+    assert bascule.lancer("  ") == "vide"
+    assert signalements.codes() == ["selection_vide"]
+
+
+# Rechargeur.modifier et Controleur (menu)
+
+
+def test_modifier_ecrit_le_fichier_et_applique_sans_signalement(chemin):
+    import json
+
+    from say4win.application import Rechargeur
+
+    signalements = Signalements()
+    appels = []
+    rechargeur = Rechargeur(chemin, signaler=signalements)
+    rechargeur.apres_ecriture = lambda: appels.append("ecrit")
+    rechargeur.sur_changement = lambda: appels.append("change")
+    rechargeur.modifier(debit="+25%")
+    assert json.loads(chemin.read_text(encoding="utf-8"))["debit"] == "+25%"
+    assert rechargeur.reglages.debit == "+25%"
+    assert appels == ["ecrit", "change"]
+    assert signalements == []
+
+
+class FauxDemarrage:
+    def __init__(self, actif=False):
+        self.actif = actif
+
+    def est_active(self):
+        return self.actif
+
+    def definir(self, actif):
+        self.actif = actif
+        return actif
+
+
+class FausseBascule:
+    def __init__(self):
+        self.appels = []
+        self.signalements = Signalements()
+
+    def lancer(self, texte):
+        self.appels.append(("lancer", texte))
+
+    def arreter(self):
+        self.appels.append(("arreter",))
+
+    def signaler(self, *args, **kwargs):
+        self.signalements(*args, **kwargs)
+
+
+@pytest.fixture
+def controleur(chemin):
+    from say4win.application import Controleur, Rechargeur
+
+    rechargeur = Rechargeur(chemin, signaler=Signalements())
+    affichages = []
+    c = Controleur(
+        rechargeur,
+        FausseBascule(),
+        lire_presse_papiers=lambda: "texte copié",
+        demarrage=FauxDemarrage(),
+        ouvrir_parametres=lambda: None,
+        ouvrir_journaux=lambda: None,
+        a_propos=lambda: None,
+        quitter=lambda: None,
+        raccourci=lambda: "alt+esc",
+    )
+    c.afficher = affichages.append
+    rechargeur.sur_changement = c.rafraichir
+    c.affichages = affichages
+    return c
+
+
+def test_menu_lire_le_presse_papiers(controleur):
+    controleur.lire_presse_papiers()
+    assert controleur.bascule.appels == [("lancer", "texte copié")]
+
+
+def test_menu_presse_papiers_indisponible_signale(controleur):
+    def bloque():
+        raise OSError("accès refusé")
+
+    controleur._lire_presse_papiers = bloque
+    controleur.lire_presse_papiers()
+    assert controleur.bascule.appels == []
+    assert controleur.bascule.signalements.codes() == ["presse_papiers_indisponible"]
+
+
+def test_menu_choisir_une_voix(controleur):
+    controleur.choisir_voix("fr", "fr-FR-HenriNeural")
+    assert controleur.rechargeur.parametres.voix["fr"] == "fr-FR-HenriNeural"
+    assert controleur.rechargeur.reglages.voix["fr"] == "fr-FR-HenriNeural"
+    assert controleur.affichages[-1].parametres.voix["fr"] == "fr-FR-HenriNeural"
+
+
+def test_menu_retirer_puis_ajouter_une_langue(controleur):
+    from say4win.voix import Voix
+
+    controleur.basculer_langue("ar")
+    assert controleur.rechargeur.parametres.langues == ("fr", "en")
+    controleur.definir_voix_connues([Voix("de-DE-KatjaNeural", "de-DE", "Female")])
+    controleur.basculer_langue("de")
+    p = controleur.rechargeur.parametres
+    assert p.langues == ("fr", "en", "de")
+    assert p.voix["de"] == "de-DE-KatjaNeural"
+    assert controleur.rechargeur.reglages.detecteur.langues == ["fr", "en", "de"]
+
+
+def test_menu_langue_sans_voix_connue_ignoree(controleur):
+    controleur.basculer_langue("ja")
+    assert controleur.rechargeur.parametres.langues == ("fr", "en", "ar")
+
+
+def test_menu_derniere_langue_non_retiree(controleur):
+    controleur.basculer_langue("ar")
+    controleur.basculer_langue("en")
+    controleur.basculer_langue("fr")
+    assert controleur.rechargeur.parametres.langues == ("fr",)
+
+
+def test_menu_debit(controleur):
+    controleur.choisir_debit("+50%")
+    assert controleur.rechargeur.reglages.debit == "+50%"
+
+
+def test_menu_demarrage_suit_le_registre_et_le_parametre(controleur):
+    controleur.basculer_demarrage()
+    assert controleur.demarrage.actif is True
+    assert controleur.rechargeur.parametres.demarrage_auto is True
+    assert controleur.etat().demarrage_actif is True
+    controleur.basculer_demarrage()
+    assert controleur.rechargeur.parametres.demarrage_auto is False
+    assert controleur.etat().demarrage_actif is False
+
+
+def test_etat_erreur_si_aucun_raccourci_enregistre(controleur):
+    assert controleur.etat().statut == "pret"
+    controleur._raccourci_actif = lambda: False
+    assert controleur.etat().statut == "erreur"
+    controleur.sur_etat("lecture")
+    assert controleur.etat().statut == "lecture"
+
+
+def test_menu_arreter(controleur):
+    controleur.arreter()
+    assert controleur.bascule.appels == [("arreter",)]
+
+
+def test_lancer_un_texte_vide_pendant_une_lecture_revient_a_pret(boucle):
+    lecture = LectureControlee()
+    etats = Etats()
+    bascule = Bascule(lambda: "x", lecture, boucle.soumettre, sur_etat=etats)
+    bascule.appui()
+    assert lecture.commencee.wait(2)
+    assert bascule.lancer("") == "vide"
+    assert lecture.annulee.wait(2)
+    assert etats.attendre("pret")

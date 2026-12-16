@@ -212,6 +212,7 @@ class Surveillant:
         self.periode = periode
         self._arret = threading.Event()
         self._fil = threading.Thread(target=self._boucle, name="parametres", daemon=True)
+        self._connu = self._etat()
 
     def _etat(self) -> tuple[int, int] | None:
         try:
@@ -223,6 +224,10 @@ class Surveillant:
     def demarrer(self) -> None:
         self._connu = self._etat()
         self._fil.start()
+
+    def connaitre(self) -> None:
+        """Prend l'état actuel du fichier pour connu (écriture faite par l'application)."""
+        self._connu = self._etat()
 
     def _boucle(self) -> None:
         en_attente = None

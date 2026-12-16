@@ -87,7 +87,10 @@ src/say4win/
   tray.py          icône et menu
   parametres.py    lecture, validation et écriture du JSON
   demarrage.py     clé Run du registre
-  notifications.py messages à l'utilisateur
+  menu.py          modèle du menu, indépendant de pystray
+  journaux.py      fichier journal tournant
+  voix.py          liste des voix en cache
+  i18n/            traductions (fr.json, en.json, t())
 ```
 
 ## 4. Conception détaillée
@@ -141,6 +144,9 @@ d'une application non élevée. Documentée dans le README, sans contournement e
   (décision du 16 décembre 2026) : avec 0,5, lingua faisait changer de voix des phrases
   françaises contenant un anglicisme (« Le meeting est à 10h. », anglais à 0,71). En
   contrepartie, une phrase étrangère courte et ambiguë garde la voix précédente.
+- Exception (décision du 16 décembre 2026) : une phrase courte écrite dans un alphabet propre
+  à une seule langue active (arabe, cyrillique, kana) garde cette langue. « شكرا. » dans un
+  texte anglais est lu par la voix arabe, alors que « Voilà. » y reste lu en anglais.
 - Texte fait uniquement de phrases courtes ou incertaines : la langue est détectée sur le
   texte entier, puis la langue de repli s'applique si la détection reste peu sûre.
 - Les phrases consécutives de même langue forment un segment. Un segment dépasse rarement
@@ -182,9 +188,9 @@ Langue de repli quand rien n'est détecté : la première de la liste.
 ### 4.6 Icône et menu
 
 ```
-say4win : prêt                      (ou : lecture en cours / erreur)
+say4win : prêt (Alt+Esc)            (ou : lecture en cours / erreur)
 ──────────────
-Lire la sélection        Alt+Échap
+Lire le presse-papiers
 Arrêter la lecture
 ──────────────
 Voix ▸        Français ▸   ● Denise   ○ Henri   ○ Vivienne (multilingue) …
@@ -201,6 +207,11 @@ Ouvrir le dossier des journaux
 Quitter
 ```
 
+Le menu propose « Lire le presse-papiers » et non « Lire la sélection » (décision du
+16 décembre 2026) : au clic sur l'icône, la fenêtre qui contient la sélection n'est plus au
+premier plan et la copie simulée ne l'atteindrait pas. Le raccourci reste le moyen de lire
+la sélection.
+
 La liste des voix vient de `edge_tts.list_voices()`, mise en cache dans `%APPDATA%\say4win\`
 et rafraîchie une fois par semaine. Le menu ne propose par langue que les voix de cette
 langue (une dizaine au plus), en commençant par la région principale.
@@ -209,7 +220,8 @@ Cette liste est incomplète : en décembre 2026, `fr-FR-DeniseNeural` et `fr-FR-
 n'y figurent plus mais fonctionnent toujours. La liste ne sert donc pas à refuser une voix
 (seule la forme du nom est vérifiée, une voix inexistante est signalée à la synthèse), et
 le menu ajoute la voix par défaut et la voix choisie de chaque langue même si elles en sont
-absentes. Denise reste la voix française par défaut (décision du 16 décembre 2026).
+absentes, ainsi que l'« autre voix de la variante » du tableau de la section 4.3 (Henri,
+Guy, Hedi). Denise reste la voix française par défaut (décision du 16 décembre 2026).
 
 ### 4.7 Paramètres
 
@@ -258,7 +270,7 @@ est **jamais** écrit, seulement sa longueur et les langues détectées.
 | Lecture audio | `miniaudio` (pyminiaudio) | MIT |
 | Icône | `pystray` + `Pillow` | LGPL-3.0, MIT-CMU |
 | Win32 (raccourci, presse-papiers, registre) | `pywin32` | PSF |
-| Notifications | `win11toast` ou API Win32 de `pystray` | à choisir |
+| Notifications | API Win32 de `pystray` (`Icon.notify`) | celle de `pystray` |
 | Empaquetage | PyInstaller (mode dossier) | GPL avec exception, sans effet sur l'app |
 | Installateur | Inno Setup | licence libre propre |
 
@@ -342,6 +354,8 @@ suite, SignPath.io propose une signature gratuite aux projets libres.
 | Historique du presse-papiers | Seul le contenu restauré est exclu de Win+V ; le texte lu peut y apparaître (limite acceptée le 16 décembre 2026, section 4.2) |
 | Seuil de changement de langue | Confiance 0,8 pour quitter la langue de la phrase précédente, 0,5 pour la première (16 décembre 2026, section 4.3) |
 | Voix française absente de la liste publiée | Denise reste la voix par défaut ; la liste des voix ne sert pas à refuser une voix (16 décembre 2026, section 4.6) |
+| Entrée de lecture du menu | « Lire le presse-papiers » à la place de « Lire la sélection » (16 décembre 2026, section 4.6) |
+| Phrases courtes dans un autre alphabet | Gardent leur langue si l'alphabet est propre à une seule langue active (16 décembre 2026, section 4.3) |
 | Langues et voix par défaut | fr-FR, en-US et ar-TN, langues et voix modifiables dans les paramètres |
 | Nom | say4win (application et dépôt) |
 | Interface | Bilingue français et anglais ; README en anglais (`README.md`) et en français (`README.fr.md`) |

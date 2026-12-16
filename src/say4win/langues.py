@@ -16,6 +16,13 @@ VOIX_PAR_DEFAUT = {
     "en": "en-US-AriaNeural",
     "ar": "ar-TN-ReemNeural",
 }
+VOIX_ALTERNATIVES = {
+    "fr": "fr-FR-HenriNeural",
+    "en": "en-US-GuyNeural",
+    "ar": "ar-TN-HediNeural",
+}
+"""« Autre voix de la variante » (CONCEPTION.md, 4.3), toujours proposée dans le menu :
+Henri fonctionne mais ne figure plus dans la liste publiée par le service."""
 
 LONGUEUR_MIN = 20
 """En dessous, une phrase prend la langue de sa voisine (trop peu d'indices)."""
@@ -25,6 +32,13 @@ CONFIANCE_CHANGEMENT = 0.8
 """Confiance exigée pour quitter la langue de la phrase précédente. Plus haute que
 CONFIANCE_MIN pour qu'un anglicisme (« Le meeting est à 10h. ») ne change pas de voix
 (écart à la conception accepté le 16 décembre 2026)."""
+ECRITURES = {
+    "ar": re.compile("[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]"),
+    "ru": re.compile("[\u0400-\u04ff]"),
+    "ja": re.compile("[\u3040-\u30ff\u4e00-\u9fff]"),
+    "zh": re.compile("[\u4e00-\u9fff]"),
+}
+"""Alphabets propres à certaines langues ; les langues absentes s'écrivent en latin."""
 SEGMENT_MAX = 2000
 """Au-delà, un segment est coupé à une frontière de phrase."""
 
@@ -79,6 +93,24 @@ def _langue_lingua(code: str) -> Language:
         raise ValueError(f"langue inconnue : {code!r}") from None
 
 
+def langue_par_ecriture(phrase: str, actives: Sequence[str]) -> str | None:
+    """Langue active dont l'alphabet couvre la majorité des lettres, si elle est la seule.
+
+    Une phrase courte en arabe parmi le français et l'anglais n'a pas d'ambiguïté, même
+    sous le seuil de longueur (décision du 16 décembre 2026).
+    """
+    lettres = [c for c in phrase if c.isalpha()]
+    if not lettres:
+        return None
+    candidates = [
+        code
+        for code in actives
+        if code in ECRITURES
+        and sum(1 for c in lettres if ECRITURES[code].match(c)) * 2 > len(lettres)
+    ]
+    return candidates[0] if len(candidates) == 1 else None
+
+
 def code_valide(code: str) -> bool:
     """Vrai si `code` est un code ISO 639-1 en minuscules connu de la détection."""
     try:
@@ -118,7 +150,8 @@ class Detecteur:
         if self._lingua is None:
             return self.repli, 1.0
         if len(phrase) < LONGUEUR_MIN:
-            return None
+            code = langue_par_ecriture(phrase, self.langues)
+            return (code, 1.0) if code else None
         return self.langue(phrase)
 
 

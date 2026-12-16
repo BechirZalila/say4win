@@ -1,11 +1,13 @@
-"""Assemblage de l'application : instance unique, bascule lecture/arrêt, boucle asyncio."""
+"""Assemblage de l'application : instance unique, bascule lecture/arrêt, boucle asyncio,
+paramètres rechargés à chaud, icône et menu."""
 
 import asyncio
 import concurrent.futures
+import dataclasses
 import logging
 import sys
 import threading
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,9 +15,11 @@ import win32api
 import win32event
 import winerror
 
+from say4win import menu
 from say4win.i18n import choisir_langue, definir_langue, t
 from say4win.langues import Detecteur, segmenter
-from say4win.parametres import Chargement, Parametres, charger, chemin_par_defaut
+from say4win.parametres import Chargement, Parametres, charger, chemin_par_defaut, ecrire
+from say4win.voix import Voix
 
 journal = logging.getLogger(__name__)
 
@@ -70,7 +74,11 @@ class BoucleDeFond:
 
 
 class Bascule:
-    """Un appui lit la sélection ; un appui pendant la lecture l'arrête."""
+    """Un appui lit la sélection ; un appui pendant la lecture l'arrête.
+
+    Appelée depuis le fil du raccourci et depuis celui de l'icône : un verrou les sépare.
+    `sur_etat` reçoit `lecture`, `pret` ou `erreur` à chaque changement.
+    """
 
     def __init__(
         self,
@@ -78,12 +86,15 @@ class Bascule:
         lire_texte: Callable[[str], Awaitable[None]],
         soumettre: Callable[[Awaitable[None]], concurrent.futures.Future],
         signaler: Callable[..., None] = lambda *_, **__: None,
+        sur_etat: Callable[[str], None] = lambda _statut: None,
     ):
         self.capturer = capturer
         self.lire_texte = lire_texte
         self.soumettre = soumettre
         self.signaler = signaler
+        self.sur_etat = sur_etat
         self._lecture: concurrent.futures.Future | None = None
+        self._verrou = threading.RLock()
 
     @property
     def en_lecture(self) -> bool:
@@ -91,32 +102,56 @@ class Bascule:
 
     def appui(self) -> str:
         """Renvoie ce qui a été fait : `arret`, `vide`, `erreur` ou `lecture`."""
-        if self.en_lecture:
+        with self._verrou:
+            if self.arreter():
+                return "arret"
+            try:
+                texte = self.capturer()
+            except Exception as erreur:
+                # Presse-papiers tenu par une autre application, en général : l'appui est
+                # perdu, mais l'application doit continuer à écouter le raccourci.
+                journal.warning("Capture impossible : %r", erreur)
+                self.signaler("presse_papiers_indisponible", erreur)
+                return "erreur"
+            return self.lancer(texte)
+
+    def lancer(self, texte: str | None) -> str:
+        """Lit `texte` (en arrêtant la lecture en cours) ; renvoie `vide` ou `lecture`."""
+        with self._verrou:
+            # L'ancienne lecture est détachée avant d'être annulée : son rappel de fin ne
+            # fera pas repasser l'état à « prêt » avant la nouvelle.
+            ancienne, self._lecture = self._lecture, None
+            if ancienne is not None and not ancienne.done():
+                ancienne.cancel()
+                journal.info("Lecture remplacée")
+            if not texte or not texte.strip():
+                if ancienne is not None:
+                    self.sur_etat("pret")
+                self.signaler("selection_vide", None)
+                return "vide"
+            lecture = self.soumettre(self.lire_texte(texte))
+            self._lecture = lecture
+            self.sur_etat("lecture")
+            lecture.add_done_callback(self._fin)
+            return "lecture"
+
+    def arreter(self) -> bool:
+        """Arrête la lecture en cours ; renvoie False s'il n'y en avait pas."""
+        with self._verrou:
+            if not self.en_lecture:
+                return False
             self._lecture.cancel()
             journal.info("Lecture arrêtée")
-            return "arret"
-        try:
-            texte = self.capturer()
-        except Exception as erreur:
-            # Presse-papiers tenu par une autre application, en général : l'appui est
-            # perdu, mais l'application doit continuer à écouter le raccourci.
-            journal.warning("Capture impossible : %r", erreur)
-            self.signaler("presse_papiers_indisponible", erreur)
-            return "erreur"
-        if not texte or not texte.strip():
-            self.signaler("selection_vide", None)
-            return "vide"
-        self._lecture = self.soumettre(self.lire_texte(texte))
-        self._lecture.add_done_callback(self._fin)
-        return "lecture"
+            return True
 
     def _fin(self, lecture: concurrent.futures.Future) -> None:
-        if lecture.cancelled():
-            return
-        erreur = lecture.exception()
+        erreur = None if lecture.cancelled() else lecture.exception()
         if erreur is not None:
             journal.error("Échec de la lecture : %r", erreur)
             self.signaler("echec_lecture", erreur)
+        # Une lecture remplacée par une autre ne change pas l'état affiché.
+        if lecture is self._lecture:
+            self.sur_etat("erreur" if erreur is not None else "pret")
 
 
 def message(code: str, erreur: BaseException | None = None, **valeurs: object) -> str:
@@ -134,6 +169,7 @@ def message(code: str, erreur: BaseException | None = None, **valeurs: object) -
         "parametres_recharges": lambda: t("notif.parametres_recharges"),
         "raccourci_change": lambda: t("notif.raccourci_change", **valeurs),
         "raccourci_conserve": lambda: t("notif.raccourci_conserve", **valeurs),
+        "raccourci_pris": lambda: t("notif.raccourci_pris", **valeurs),
     }
     return messages[code]() if code in messages else code
 
@@ -180,6 +216,8 @@ class Rechargeur:
         voix_unique: str | None = None,
         raccourci_impose: bool = False,
     ):
+        self.sur_changement: Callable[[], None] = lambda: None
+        self.apres_ecriture: Callable[[], None] = lambda: None
         self.chemin = chemin
         self.signaler = signaler
         self.changer_raccourci = changer_raccourci
@@ -201,6 +239,7 @@ class Rechargeur:
             self.signaler("parametres_invalides", champs=", ".join(chargement.invalides))
         self.reglages = reglages_depuis(nouveau, self.voix_unique)
         self.parametres = nouveau
+        self.sur_changement()
         if premier or self.raccourci_impose or nouveau.raccourci == ancien.raccourci:
             return
         if self.changer_raccourci is not None:
@@ -216,11 +255,117 @@ class Rechargeur:
         else:
             journal.warning("Changement de raccourci impossible : %r", erreur)
             self.signaler("raccourci_conserve", nouveau=nouveau, ancien=ancien)
+        self.sur_changement()
 
     def recharger(self) -> None:
         journal.info("Paramètres modifiés, rechargement")
         self._appliquer(charger(self.chemin), premier=False)
         self.signaler("parametres_recharges")
+
+    def modifier(self, **changements: object) -> None:
+        """Change des paramètres depuis le menu : écrit le fichier et applique tout de
+        suite, sans attendre la surveillance du fichier."""
+        nouveau = dataclasses.replace(self.parametres, **changements)
+        ecrire(nouveau, self.chemin)
+        self.apres_ecriture()
+        self._appliquer(Chargement(nouveau), premier=False)
+
+
+class Controleur:
+    """Actions du menu de l'icône et état affiché (voir `menu.Actions`)."""
+
+    def __init__(
+        self,
+        rechargeur: Rechargeur,
+        bascule: Bascule,
+        *,
+        lire_presse_papiers: Callable[[], str | None],
+        demarrage,
+        ouvrir_parametres: Callable[[], None],
+        ouvrir_journaux: Callable[[], None],
+        a_propos: Callable[[], None],
+        quitter: Callable[[], None],
+        raccourci: Callable[[], str],
+        raccourci_actif: Callable[[], bool] = lambda: True,
+    ):
+        self.rechargeur = rechargeur
+        self.bascule = bascule
+        self._lire_presse_papiers = lire_presse_papiers
+        self.demarrage = demarrage
+        self.ouvrir_parametres = ouvrir_parametres
+        self.ouvrir_journaux = ouvrir_journaux
+        self.a_propos = a_propos
+        self.quitter = quitter
+        self._raccourci = raccourci
+        self._raccourci_actif = raccourci_actif
+        self.statut = "pret"
+        self.voix_connues: Sequence[Voix] = ()
+        self.afficher: Callable[[menu.Etat], None] = lambda _etat: None
+
+    def etat(self) -> menu.Etat:
+        statut = self.statut
+        if statut == "pret" and not self._raccourci_actif():
+            statut = "erreur"
+        return menu.Etat(
+            parametres=self.rechargeur.parametres,
+            raccourci=self._raccourci(),
+            statut=statut,
+            voix_connues=self.voix_connues,
+            demarrage_actif=self.demarrage.est_active(),
+        )
+
+    def rafraichir(self) -> None:
+        try:
+            self.afficher(self.etat())
+        except Exception:
+            journal.exception("Mise à jour du menu impossible")
+
+    def sur_etat(self, statut: str) -> None:
+        self.statut = statut
+        self.rafraichir()
+
+    def definir_voix_connues(self, voix: Sequence[Voix]) -> None:
+        self.voix_connues = voix
+        self.rafraichir()
+
+    # Actions du menu
+
+    def lire_presse_papiers(self) -> None:
+        try:
+            texte = self._lire_presse_papiers()
+        except Exception as erreur:
+            journal.warning("Lecture du presse-papiers impossible : %r", erreur)
+            self.bascule.signaler("presse_papiers_indisponible", erreur)
+            return
+        self.bascule.lancer(texte)
+
+    def arreter(self) -> None:
+        self.bascule.arreter()
+
+    def choisir_voix(self, code: str, nom: str) -> None:
+        voix = dict(self.rechargeur.parametres.voix) | {code: nom}
+        self.rechargeur.modifier(voix=voix)
+
+    def basculer_langue(self, code: str) -> None:
+        p = self.rechargeur.parametres
+        if code in p.langues:
+            if len(p.langues) > 1:
+                self.rechargeur.modifier(langues=tuple(c for c in p.langues if c != code))
+            return
+        nom = menu.voix_pour_activer(code, p, self.voix_connues)
+        if nom is not None:
+            self.rechargeur.modifier(langues=(*p.langues, code), voix=dict(p.voix) | {code: nom})
+
+    def choisir_debit(self, debit: str) -> None:
+        self.rechargeur.modifier(debit=debit)
+
+    def basculer_demarrage(self) -> None:
+        actif = self.demarrage.definir(not self.demarrage.est_active())
+        self.rechargeur.modifier(demarrage_auto=actif)
+
+
+SILENCIEUX = {"parametres_recharges"}
+"""Signalements écrits dans la console et le journal, sans notification Windows."""
 
 
 def executer(
@@ -228,29 +373,53 @@ def executer(
     raccourci: str | None = None,
     voix_unique: str | None = None,
 ) -> int:
-    """Lance l'application jusqu'à Ctrl+C dans la console. Renvoie le code de sortie.
-
-    Version de l'étape 4 : paramètres rechargés à chaud, sans icône. `raccourci` et
-    `voix_unique` (options de la ligne de commande) l'emportent sur le fichier.
+    """Lance l'application jusqu'à « Quitter » (ou Ctrl+C dans la console). Renvoie le code
+    de sortie. `raccourci` et `voix_unique` (ligne de commande) l'emportent sur le fichier.
     """
-    # Importés ici : ces modules touchent aux API Win32 et au son dès leur chargement.
-    from say4win import selection
-    from say4win.hotkey import Raccourci, RaccourciInvalide, RaccourciPris
+    # Importés ici : ces modules touchent aux API Win32, au son et à l'icône.
+    import ctypes
+    import os
+    import subprocess
+
+    from say4win import __version__, demarrage, journaux, selection
+    from say4win.hotkey import Raccourci, RaccourciInvalide
     from say4win.lecture import SortieMiniaudio
     from say4win.parametres import Surveillant, dossier
     from say4win.synthese import lire
+    from say4win.tray import Icone
     from say4win.voix import NOM_CACHE, catalogue
 
-    def afficher(texte: str) -> None:
-        print(t("app.message", message=texte), file=sys.stderr, flush=True)
+    journaux.configurer()
+    console = sys.stderr is not None  # None sous pythonw (lancement au démarrage)
+    icone: Icone | None = None
+
+    def boite(texte: str, titre: str = "say4win") -> None:
+        # MB_ICONINFORMATION | MB_SETFOREGROUND, dans un fil pour ne pas bloquer le menu.
+        threading.Thread(
+            target=ctypes.windll.user32.MessageBoxW,
+            args=(None, texte, titre, 0x40 | 0x10000),
+            daemon=True,
+        ).start()
+
+    def alerter(texte: str) -> None:
+        journal.warning("%s", texte)
+        if console:
+            print(t("app.message", message=texte), file=sys.stderr, flush=True)
+        else:
+            ctypes.windll.user32.MessageBoxW(None, texte, "say4win", 0x30)
 
     def signaler(code: str, erreur: BaseException | None = None, **valeurs: object) -> None:
-        afficher(message(code, erreur, **valeurs))
+        texte = message(code, erreur, **valeurs)
+        journal.info("Signalement : %s", code)
+        if console:
+            print(t("app.message", message=texte), file=sys.stderr, flush=True)
+        if icone is not None and code not in SILENCIEUX:
+            icone.notifier(texte)
 
     try:
         instance = InstanceUnique()
     except DejaLance:
-        afficher(t("app.deja_lance"))
+        alerter(t("app.deja_lance"))
         return 3
 
     chemin = chemin or chemin_par_defaut()
@@ -276,35 +445,88 @@ def executer(
 
     bascule = Bascule(selection.capturer, lire_texte, fond.soumettre, signaler)
     surveillant = Surveillant(chemin, rechargeur.recharger)
+    rechargeur.apres_ecriture = surveillant.connaitre
+
+    def ouvrir_journaux() -> None:
+        repertoire = journaux.dossier()
+        repertoire.mkdir(parents=True, exist_ok=True)
+        os.startfile(repertoire)
+
+    controleur = Controleur(
+        rechargeur,
+        bascule,
+        lire_presse_papiers=selection.lire_texte,
+        demarrage=demarrage,
+        ouvrir_parametres=lambda: subprocess.Popen(["notepad.exe", str(chemin)]),
+        ouvrir_journaux=ouvrir_journaux,
+        a_propos=lambda: boite(
+            t(
+                "a_propos.texte",
+                version=__version__,
+                raccourci=menu.joli_raccourci(boucle_raccourci.texte),
+            ),
+            t("a_propos.titre"),
+        ),
+        quitter=lambda: boucle_raccourci.arreter(),
+        raccourci=lambda: boucle_raccourci.texte if boucle_raccourci else texte_raccourci,
+        raccourci_actif=lambda: boucle_raccourci is not None and boucle_raccourci.actif,
+    )
+    bascule.sur_etat = controleur.sur_etat
+    rechargeur.sur_changement = controleur.rafraichir
+
+    def demarrer_services() -> None:
+        surveillant.demarrer()
+        futur = fond.soumettre(catalogue(dossier() / NOM_CACHE))
+        futur.add_done_callback(
+            lambda f: (
+                f.cancelled()
+                or f.exception() is not None
+                or controleur.definir_voix_connues(f.result())
+            )
+        )
+        controleur.rafraichir()
 
     def pret() -> None:
-        surveillant.demarrer()
-        # Rafraîchit le cache de la liste des voix (utilisé par le menu de l'étape 5). Elle
-        # ne sert pas à refuser une voix : fr-FR-DeniseNeural fonctionne mais n'y figure plus.
-        fond.soumettre(catalogue(dossier() / NOM_CACHE))
-        print(t("app.pret", raccourci=boucle_raccourci.texte), flush=True)
+        demarrer_services()
+        if console:
+            print(t("app.pret", raccourci=boucle_raccourci.texte), flush=True)
+
+    def echec(_erreur: OSError) -> None:
+        demarrer_services()
+        signaler("raccourci_pris", raccourci=texte_raccourci)
 
     try:
-        boucle_raccourci = Raccourci(texte_raccourci, bascule.appui, sur_pret=pret)
+        boucle_raccourci = Raccourci(
+            texte_raccourci, bascule.appui, sur_pret=pret, tolerer_echec=True, sur_echec=echec
+        )
     except RaccourciInvalide:
-        afficher(t("app.raccourci_invalide", raccourci=texte_raccourci))
+        alerter(t("app.raccourci_invalide", raccourci=texte_raccourci))
         fond.fermer()
         instance.liberer()
         return 2
+
+    icone = Icone(menu.construire(controleur.etat(), controleur))
+
+    def afficher(etat: menu.Etat) -> None:
+        entrees = menu.construire(etat, controleur)
+        icone.mettre_a_jour(entrees, etat.statut, entrees[0].libelle)
+
+    controleur.afficher = afficher
+    icone.demarrer()
 
     def sur_ctrl_c(_evenement: int) -> bool:
         boucle_raccourci.arreter()
         return True
 
-    win32api.SetConsoleCtrlHandler(sur_ctrl_c, True)
+    if console:
+        win32api.SetConsoleCtrlHandler(sur_ctrl_c, True)
     try:
         boucle_raccourci.executer()
-    except RaccourciPris:
-        afficher(t("app.raccourci_pris", raccourci=texte_raccourci))
-        return 2
     finally:
-        win32api.SetConsoleCtrlHandler(sur_ctrl_c, False)
+        if console:
+            win32api.SetConsoleCtrlHandler(sur_ctrl_c, False)
         surveillant.arreter()
+        icone.arreter()
         fond.fermer()
         instance.liberer()
     return 0

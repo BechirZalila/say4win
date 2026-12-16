@@ -177,3 +177,32 @@ def test_changer_un_raccourci_mal_forme_echoue_tout_de_suite():
 def test_changer_sans_boucle_en_cours_echoue():
     with pytest.raises(RuntimeError):
         Raccourci(RARE, lambda: None).changer(RARE_2).result(1)
+
+
+@pytest.mark.windows
+def test_raccourci_pris_au_demarrage_tolere_puis_change():
+    occupant = Raccourci(RARE, lambda: None)
+    fil_occupant, _ = demarrer(occupant)
+    echecs, prets = [], []
+    raccourci = Raccourci(
+        RARE,
+        lambda: None,
+        sur_pret=lambda: prets.append(1),
+        tolerer_echec=True,
+        sur_echec=echecs.append,
+    )
+    fil, erreurs = demarrer(raccourci)
+    try:
+        assert fil.is_alive() and erreurs == [] and prets == []
+        assert len(echecs) == 1 and isinstance(echecs[0], RaccourciPris)
+        assert not raccourci.actif
+        # Le même raccourci, toujours pris, est refusé ; un autre est enregistré.
+        with pytest.raises(RaccourciPris):
+            raccourci.changer(RARE).result(5)
+        assert raccourci.changer(RARE_2).result(5) == RARE_2
+        assert raccourci.actif
+    finally:
+        raccourci.arreter()
+        occupant.arreter()
+        fil.join(5)
+        fil_occupant.join(5)

@@ -234,3 +234,33 @@ def test_phrase_unique_plus_longue_que_la_limite_conservee(detecteur):
 
 def test_toutes_les_langues_par_defaut_ont_une_voix():
     assert set(LANGUES_PAR_DEFAUT) == set(VOIX_PAR_DEFAUT)
+
+
+# Règle de l'alphabet pour les phrases courtes (bogue trouvé à l'étape 5)
+
+
+def test_phrase_arabe_courte_garde_sa_langue(detecteur):
+    texte = "The weather is lovely today in London. شكرا. It will rain tomorrow though."
+    assert segmenter(texte, detecteur) == [
+        ("The weather is lovely today in London.", "en"),
+        ("شكرا.", "ar"),
+        ("It will rain tomorrow though.", "en"),
+    ]
+
+
+def test_mot_francais_court_dans_un_texte_anglais_reste_en_anglais(detecteur):
+    texte = "We finally finished the whole project yesterday. Voilà. Now we can rest a bit."
+    assert {code for _, code in segmenter(texte, detecteur)} == {"en"}
+
+
+def test_alphabet_propre_a_une_seule_langue_active():
+    detecteur = Detecteur(["fr", "ru", "zh", "ja"])
+    assert detecteur.estimer("Привет.") == ("ru", 1.0)
+    assert detecteur.estimer("ありがとう。") == ("ja", 1.0)
+    # Les idéogrammes seuls servent au chinois et au japonais : pas de décision.
+    assert detecteur.estimer("東京。") is None
+    assert detecteur.estimer("Merci.") is None
+
+
+def test_alphabet_d_une_langue_inactive_ignore(detecteur):
+    assert detecteur.estimer("Привет.") is None

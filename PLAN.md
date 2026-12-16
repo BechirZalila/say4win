@@ -9,9 +9,9 @@ section « État courant » et la met à jour avant de s'arrêter.
 | Champ | Valeur |
 |---|---|
 | Étape en cours | Aucune |
-| Statut de l'étape | Étape 4 terminée, en attente du feu vert pour l'étape 5 |
-| Dernière étape terminée | Étape 4 : paramètres et traductions |
-| Prochaine action | Demander le feu vert pour l'étape 5 (icône, démarrage, notifications, journaux) |
+| Statut de l'étape | Étape 5 terminée, en attente du feu vert pour l'étape 6 |
+| Dernière étape terminée | Étape 5 : icône, démarrage, notifications, journaux |
+| Prochaine action | Demander le feu vert pour l'étape 6 (empaquetage) |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -131,7 +131,7 @@ Statut : **Validée**
 
 ### Étape 4 : paramètres et traductions
 
-Statut : **Terminée, en attente du feu vert**
+Statut : **Validée**
 
 - [x] `parametres.py` : valeurs par défaut, lecture et validation de
       `%APPDATA%\say4win\parametres.json`, champ fautif remplacé par sa valeur par défaut,
@@ -151,19 +151,25 @@ Statut : **Terminée, en attente du feu vert**
 
 ### Étape 5 : icône, démarrage, notifications, journaux
 
-Statut : À faire
+Statut : **Terminée, en attente du feu vert**
 
-- [ ] `tray.py` : icône et menu de la section 4.6 de la conception, construit à partir d'un
+- [x] `tray.py` : icône et menu de la section 4.6 de la conception, construit à partir d'un
       modèle de menu indépendant de `pystray`. Le menu ajoute la voix par défaut et la voix
-      choisie de chaque langue même si elles manquent à la liste publiée (cas de Denise).
-- [ ] `demarrage.py` : clé Run, case du menu fidèle à l'état réel du registre.
-- [ ] `notifications.py` : échecs (réseau, sélection vide, raccourci pris, voix inconnue).
-- [ ] Journaux avec rotation dans `%LOCALAPPDATA%\say4win\logs\`.
+      choisie de chaque langue même si elles manquent à la liste publiée (cas de Denise),
+      ainsi que les voix alternatives (Henri, Guy, Hedi). « Lire le presse-papiers » à la
+      place de « Lire la sélection » (écart accepté).
+- [x] `demarrage.py` : clé Run, case du menu fidèle à l'état réel du registre.
+- [x] Notifications des échecs (réseau, sélection vide, raccourci pris, voix inconnue) par
+      `Icon.notify` de pystray, dans `application.py` plutôt qu'un module à part.
+- [x] Journaux avec rotation dans `%LOCALAPPDATA%\say4win\logs\` (`journaux.py`).
+- [x] Correction d'un défaut de l'étape 3 : phrase arabe courte lue avec la voix voisine
+      (règle de l'alphabet, écart accepté).
 - Tests : modèle de menu (voix par langue, coches, libellés dans les deux langues) ;
   `windows` : clé Run écrite, lue et supprimée sur une clé de test ; **aucun texte lu
   n'apparaît dans les journaux** (test de non-fuite) ; rotation.
-- Contrôle manuel : menu complet, changement de voix appliqué à la lecture suivante,
-  redémarrage de session avec lancement automatique.
+- [x] Contrôle manuel : menu complet, changement de voix appliqué à la lecture suivante,
+      inscription au démarrage visible dans le Gestionnaire des tâches (sous le nom
+      « Python » en développement). Redémarrage de session non fait.
 
 ### Étape 6 : empaquetage
 
@@ -172,6 +178,8 @@ Statut : À faire
 - [ ] Spécification PyInstaller en mode dossier, icône de l'application.
 - [ ] Dossier `licenses/` avec les licences des dépendances (LGPL de `edge-tts` et `pystray`).
 - [ ] Construction dans la CI, exécutable en artefact.
+- [ ] Le lancement au démarrage apparaît sous le nom « say4win » (et non « Python ») dans
+      les applications de démarrage du Gestionnaire des tâches.
 - Tests : l'exécutable construit répond à `--version` ; les données (`i18n`, icônes) sont
   bien embarquées ; les licences attendues sont présentes.
 
@@ -200,6 +208,22 @@ Statut : À faire
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-16** : étape 5 terminée. `menu.py` (modèle de menu indépendant de pystray :
+  statut, lecture du presse-papiers, arrêt, voix par langue, langues actives, débit,
+  démarrage, paramètres, journaux, à propos, quitter), `tray.py` (icône dessinée avec
+  Pillow, couleur selon l'état, notifications `Icon.notify`), `demarrage.py` (clé Run,
+  `pythonw -m say4win` en développement), `journaux.py` (rotation 1 Mo, trois fichiers ;
+  test de non-fuite du texte lu). `application.py` : `Controleur` des actions du menu,
+  `Rechargeur.modifier` (écriture du fichier sans double rechargement), `Bascule.lancer`
+  et états affichés ; un raccourci pris au démarrage laisse l'application active
+  (`tolerer_echec`). Écarts acceptés : « Lire le presse-papiers » ; phrases courtes dans un
+  alphabet propre à une langue active (arabe, cyrillique, kana) gardées dans leur langue,
+  défaut de l'étape 3 trouvé en écrivant le test de non-fuite. Bogues corrigés avec un
+  test d'abord : clignotement de l'état quand une lecture en remplace une autre, état
+  bloqué sur « lecture » après une lecture vide, Henri absent du menu (voix alternatives
+  de la conception ajoutées). Démarrage affiché « Python » en développement, à vérifier à
+  l'étape 6. Suite : 242 tests par défaut et 8 tests `reseau` verts.
 
 - **2026-12-16** : étape 4 terminée. `parametres.py` (valeurs par défaut, validation champ
   par champ, champ fautif remplacé et signalé, fichier corrompu jamais écrasé, écriture

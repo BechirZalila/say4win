@@ -42,3 +42,9 @@ def test_liste_des_voix_du_service(tmp_path):
     assert (tmp_path / "voix.json").exists()
     # La liste publiée est incomplète : Denise n'y figure plus (décembre 2026) mais
     # fonctionne, voir test_les_voix_par_defaut_produisent_un_mp3_lisible.
+
+
+@pytest.mark.parametrize("voix", ["fr-FR-HenriNeural", "en-US-GuyNeural", "ar-TN-HediNeural"])
+def test_les_voix_alternatives_du_menu_fonctionnent(voix):
+    mp3 = asyncio.run(synthetiser("Bonjour. Hello. مرحبا.", voix))
+    assert len(mp3) > 1000

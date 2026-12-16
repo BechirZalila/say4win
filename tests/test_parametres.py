@@ -217,3 +217,16 @@ def test_surveillant_signale_la_creation_et_survit_a_une_erreur(chemin):
         assert len(appels) == 2
     finally:
         surveillant.arreter()
+
+
+def test_surveillant_ignore_une_ecriture_connue(chemin):
+    ecrire(Parametres(), chemin)
+    vu = threading.Event()
+    surveillant = Surveillant(chemin, vu.set, periode=0.02)
+    surveillant.demarrer()
+    try:
+        ecrire(Parametres(debit="+20%"), chemin)
+        surveillant.connaitre()
+        assert not vu.wait(0.2)
+    finally:
+        surveillant.arreter()

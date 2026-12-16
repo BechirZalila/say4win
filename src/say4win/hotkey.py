@@ -80,7 +80,9 @@ class Raccourci:
     """Enregistre un raccourci global et appelle `rappel` à chaque appui.
 
     `executer` bloque le fil appelant (boucle de messages) jusqu'à `arreter`. `changer`
-    remplace le raccourci pendant que la boucle tourne.
+    remplace le raccourci pendant que la boucle tourne. Avec `tolerer_echec`, un raccourci
+    déjà pris au démarrage n'arrête pas la boucle : `sur_echec` est appelé et `changer`
+    pourra en enregistrer un autre.
     """
 
     def __init__(
@@ -88,14 +90,20 @@ class Raccourci:
         texte: str,
         rappel: Callable[[], None],
         sur_pret: Callable[[], None] = lambda: None,
+        *,
+        tolerer_echec: bool = False,
+        sur_echec: Callable[[OSError], None] = lambda _erreur: None,
     ):
         self.modificateurs, self.touche = analyser(texte)
         self.texte = texte
         self.rappel = rappel
         self.sur_pret = sur_pret
+        self.tolerer_echec = tolerer_echec
+        self.sur_echec = sur_echec
         self.pret = threading.Event()
         self._fil: int | None = None
-        self._identifiant = 1
+        self._identifiant: int | None = None
+        """Identifiant Win32 du raccourci enregistré, None s'il n'y en a aucun."""
         self._demandes: queue.SimpleQueue = queue.SimpleQueue()
 
     def executer(self) -> None:
@@ -105,21 +113,30 @@ class Raccourci:
         self._fil = kernel32.GetCurrentThreadId()
         # Crée la file de messages du fil avant que `arreter` puisse y poster WM_QUIT.
         user32.PeekMessageW(ctypes.byref(message), None, 0, 0, 0)
+        erreur_initiale = None
         try:
-            self._enregistrer(
-                user32, self._identifiant, self.texte, self.modificateurs, self.touche
-            )
+            self._enregistrer(user32, 1, self.texte, self.modificateurs, self.touche)
+            self._identifiant = 1
+        except OSError as erreur:
+            if not self.tolerer_echec:
+                raise
+            erreur_initiale = erreur
         finally:
             self.pret.set()
         try:
-            self.sur_pret()
+            if erreur_initiale is None:
+                self.sur_pret()
+            else:
+                self.sur_echec(erreur_initiale)
             while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
                 if message.message == WM_HOTKEY and message.wParam == self._identifiant:
                     self.rappel()
                 elif message.message == WM_APP:
                     self._traiter_demandes(user32)
         finally:
-            user32.UnregisterHotKey(None, self._identifiant)
+            if self._identifiant is not None:
+                user32.UnregisterHotKey(None, self._identifiant)
+                self._identifiant = None
             self._fil = None
             self._traiter_demandes(None)
 
@@ -141,19 +158,21 @@ class Raccourci:
             if user32 is None:
                 futur.set_exception(RuntimeError("boucle du raccourci arrêtée"))
                 continue
-            if (modificateurs, touche) == (self.modificateurs, self.touche):
+            actif = self._identifiant is not None
+            if actif and (modificateurs, touche) == (self.modificateurs, self.touche):
                 self.texte = texte
                 futur.set_result(texte)
                 continue
             # Le nouveau raccourci est enregistré avant de libérer l'ancien : s'il est pris,
             # l'ancien reste actif.
-            nouvel_identifiant = 3 - self._identifiant
+            nouvel_identifiant = 2 if self._identifiant == 1 else 1
             try:
                 self._enregistrer(user32, nouvel_identifiant, texte, modificateurs, touche)
             except OSError as erreur:
                 futur.set_exception(erreur)
                 continue
-            user32.UnregisterHotKey(None, self._identifiant)
+            if actif:
+                user32.UnregisterHotKey(None, self._identifiant)
             self._identifiant = nouvel_identifiant
             self.texte, self.modificateurs, self.touche = texte, modificateurs, touche
             futur.set_result(texte)
@@ -173,6 +192,11 @@ class Raccourci:
         self._demandes.put((texte, modificateurs, touche, futur))
         ctypes.WinDLL("user32").PostThreadMessageW(fil, WM_APP, 0, 0)
         return futur
+
+    @property
+    def actif(self) -> bool:
+        """Vrai si un raccourci est enregistré."""
+        return self._identifiant is not None
 
     def arreter(self) -> None:
         if self._fil is not None:
