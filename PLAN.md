@@ -8,10 +8,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Étape 10 : signature |
-| Statut de l'étape | En cours : préparation (la demande sera déposée plus tard) |
-| Dernière étape terminée | Étape 9 : recette et première publication |
-| Prochaine action | Vérifier la CI, puis contrôle de la page de confidentialité et de l'option de l'assistant |
+| Étape en cours | Aucune |
+| Statut de l'étape | Étape 10 préparée : en attente du dépôt de la demande SignPath par l'utilisateur |
+| Dernière étape terminée | Étape 10 : signature (préparation) |
+| Prochaine action | L'utilisateur dépose la demande (`installer/signpath/DEMANDE.md`) quand say4win aura de l'usage ; ensuite réglages SignPath et première publication signée |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -255,15 +255,15 @@ Statut : **Validée**
 
 ### Étape 10 : signature
 
-Statut : **En cours**
+Statut : **Préparée, en attente du dépôt de la demande**
 
-- [ ] `PRIVACY.md` et section « Code signing policy » des README (exigences de SignPath
+- [x] `PRIVACY.md` et section « Code signing policy » des README (exigences de SignPath
       Foundation).
-- [ ] Installateur : page de confidentialité (FR/EN) et option « rechercher les mises à
+- [x] Installateur : page de confidentialité (FR/EN) et option « rechercher les mises à
       jour automatiquement » ; version du produit identique sur l'exe et l'installateur.
-- [ ] CI : signature de `say4win.exe` puis de l'installateur sur étiquette, inactive tant
+- [x] CI : signature de `say4win.exe` puis de l'installateur sur étiquette, inactive tant
       que les réglages SignPath ne sont pas définis ; empreinte calculée après signature.
-- [ ] Dossier de demande (`installer/signpath/`) : réponses du formulaire, configurations
+- [x] Dossier de demande (`installer/signpath/`) : réponses du formulaire, configurations
       d'artefacts, réglages à faire après acceptation.
 - [ ] **Demande déposée par l'utilisateur**, plus tard, quand say4win aura de l'usage ;
       puis réglages SignPath et première publication signée (hors de cette étape).
@@ -273,6 +273,21 @@ Statut : **En cours**
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-16** : étape 10 préparée. Conditions de SignPath Foundation relues (pages du
+  site et de la documentation, formulaire lu en captures). `PRIVACY.md` ; section « Code
+  signing policy » des README (mention exigée, rôles, 0.1.0 non signée). Installateur :
+  page de confidentialité FR/EN, option « Rechercher les mises à jour automatiquement »
+  (décochée : `"mises_a_jour": false` écrit sans toucher aux autres champs ; gardée
+  cochée par les mises à jour silencieuses), nom et version de produit identiques à
+  l'exe. CI : sur étiquette et seulement si les réglages SignPath existent, signature de
+  l'exe, installateur construit avec l'exe signé, signature de l'installateur, empreinte
+  recalculée (`installateur.py --empreinte`) ; action `signpath/...@v3`, attente
+  d'approbation jusqu'à une heure. `installer/signpath/` : configurations d'artefacts et
+  `DEMANDE.md`. Tests : 371 par défaut, 10 d'installation réelle dans la CI. Contrôle de
+  l'assistant confirmé par l'utilisateur. Journal de bord : entrée #29. Reste : dépôt de
+  la demande par l'utilisateur, puis réglages et première publication signée. Commits
+  db83f8c et celui de clôture.
 
 - **2026-12-16** : étape 9 terminée. README anglais et français complétés (installation et
   SmartScreen, utilisation, tableau des paramètres, mises à jour, désinstallation,
