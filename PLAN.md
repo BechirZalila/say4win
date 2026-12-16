@@ -8,10 +8,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Étape 6 : empaquetage |
-| Statut de l'étape | En cours : application réduite à 91 Mo (lingua à 12 langues), construite par la CI ; journal de bord créé |
-| Dernière étape terminée | Étape 5 bis : panneau de lecture |
-| Prochaine action | Contrôle manuel de l'exécutable réduit (`installer/recuperer.py`), puis clôture de l'étape 6 |
+| Étape en cours | Aucune |
+| Statut de l'étape | Étape 6 terminée, en attente du feu vert pour l'étape 7 |
+| Dernière étape terminée | Étape 6 : empaquetage |
+| Prochaine action | Demander le feu vert pour l'étape 7 (installateur) |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -195,12 +195,17 @@ Statut : **Validée** (ajoutée à la demande de l'utilisateur avant l'étape 6)
 
 ### Étape 6 : empaquetage
 
-Statut : **En cours**
+Statut : **Terminée, en attente du feu vert**
 
-- [ ] Spécification PyInstaller en mode dossier, icône de l'application.
-- [ ] Dossier `licenses/` avec les licences des dépendances (LGPL de `edge-tts` et `pystray`).
-- [ ] Construction dans la CI, exécutable en artefact.
-- [ ] Le lancement au démarrage apparaît sous le nom « say4win » (et non « Python ») dans
+- [x] Spécification PyInstaller en mode dossier, icône de l'application.
+- [x] Dossier `licenses/` avec les licences des dépendances (LGPL de `edge-tts` et `pystray`).
+- [x] Construction dans la CI, exécutable en artefact.
+- [x] Taille réduite : lingua recompilé avec les 12 langues du menu, extensions inutiles de
+      Pillow et fuseaux de Tcl exclus (339 Mo → 91 Mo).
+- [x] Constructions seulement dans la CI ; `installer/recuperer.py` télécharge celle d'un
+      commit pour les contrôles manuels.
+- [x] Journal de bord `JOURNAL_DE_BORD.md` (demande de l'utilisateur).
+- [x] Le lancement au démarrage apparaît sous le nom « say4win » (et non « Python ») dans
       les applications de démarrage du Gestionnaire des tâches.
 - Tests : l'exécutable construit répond à `--version` ; les données (`i18n`, icônes) sont
   bien embarquées ; les licences attendues sont présentes.
@@ -231,6 +236,24 @@ Statut : À faire
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-16** : étape 6 terminée. `installer/` : spécification PyInstaller en mode
+  dossier (fenêtré, icône 16 à 256 px dessinée comme celle de la zone de notification,
+  ressource de version `FileDescription` « say4win », qui corrige le nom « Python » au
+  démarrage), `construire.py` (roue de lingua, environnement `build/env`, PyInstaller,
+  licences de 22 bibliothèques plus Python, Tcl/Tk et PyInstaller), `recuperer.py`
+  (télécharge la construction de la CI d'un commit). `edge_tts` et `pystray` livrés en
+  sources remplaçables. Option `--diagnostic` (chaque composant chargé sans réseau ni son)
+  et sorties rétablies pour la ligne de commande de l'exécutable fenêtré. Taille : 339 Mo
+  à l'origine, dont 291 Mo pour lingua ; lingua recompilé depuis lingua-rs v1.8.0 avec
+  les 12 langues du menu, Pillow et Tcl allégés : 91 Mo. Kaspersky bloquant la compilation
+  Rust sur le poste, les constructions se font seulement dans la CI (job `construction` :
+  roue lingua en cache, tests `empaquetage`, artefacts) ; outils de construction retirés
+  du poste. Journal de bord créé à la demande de l'utilisateur, avec 28 incidents, et
+  règle d'entretien dans CLAUDE.md. Suite : 304 tests par défaut, 8 tests `empaquetage`
+  verts sur la construction de la CI. Contrôle manuel confirmé par l'utilisateur (version
+  de 339 Mo puis version réduite, démarrage affiché « say4win »). Commits 79091a6,
+  13993c2, 5ec0661 et celui de clôture.
 
 - **2026-12-16** : étape 5 bis terminée (panneau de lecture, demandé par l'utilisateur
   avant l'empaquetage). `panneau.py` : fenêtre `tkinter` dans son propre fil, montrée et
