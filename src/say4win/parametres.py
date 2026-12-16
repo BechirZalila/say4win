@@ -47,6 +47,7 @@ class Parametres:
     interface: str = "auto"
     panneau: bool = True
     panneau_position: tuple[int, int] | None = None
+    mises_a_jour: bool = True
 
     def en_json(self) -> dict:
         donnees = {"version": VERSION} | asdict(self)
@@ -139,6 +140,7 @@ def valider(donnees: Mapping[str, object]) -> tuple[Parametres, list[str]]:
         "demarrage_auto": lambda v: v if isinstance(v, bool) else None,
         "interface": lambda v: v if v in INTERFACES else None,
         "panneau": lambda v: v if isinstance(v, bool) else None,
+        "mises_a_jour": lambda v: v if isinstance(v, bool) else None,
     }
     for nom, verifier in simples.items():
         if nom not in donnees:

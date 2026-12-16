@@ -48,3 +48,11 @@ def test_liste_des_voix_du_service(tmp_path):
 def test_les_voix_alternatives_du_menu_fonctionnent(voix):
     mp3 = asyncio.run(synthetiser("Bonjour. Hello. مرحبا.", voix))
     assert len(mp3) > 1000
+
+
+def test_recherche_des_mises_a_jour_sur_github():
+    from say4win import mises_a_jour
+
+    # Aucune Release plus récente que 99.0.0 : la réponse (404 ou dernière Release) est
+    # comprise sans erreur.
+    assert mises_a_jour.rechercher("99.0.0") is None

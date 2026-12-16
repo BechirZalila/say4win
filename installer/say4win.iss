@@ -81,10 +81,22 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 Filename: "{app}\say4win.exe"; Description: "{cm:LaunchProgram,say4win}"; \
   Flags: nowait postinstall skipifsilent
+; Mise à jour lancée par say4win (mises_a_jour.commande_installation) : relance après
+; l'installation silencieuse.
+Filename: "{app}\say4win.exe"; Flags: nowait; Check: OptionPresente('/RELANCER')
 
 [Code]
 const
   CLE_RUN = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  SYNCHRONIZE = $00100000;
+  ATTENTE_MAX_MS = 30000;
+
+function OpenProcess(Acces: Cardinal; Heriter: Boolean; Pid: Cardinal): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Poignee: THandle; DelaiMs: Cardinal): Cardinal;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Poignee: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
 
 { Vrai si l'option (ex. /SUPPRIMERPARAMETRES) figure sur la ligne de commande. }
 function OptionPresente(const Nom: String): Boolean;
@@ -95,6 +107,26 @@ begin
   for I := 1 to ParamCount do
     if CompareText(ParamStr(I), Nom) = 0 then
       Result := True;
+end;
+
+{ Mise à jour lancée par say4win : /ATTENDRE=<pid> attend la fin de ce processus (au plus
+  30 s), sans quoi say4win.exe, encore ouvert, ne pourrait pas être remplacé. }
+function InitializeSetup(): Boolean;
+var
+  Pid: Integer;
+  Poignee: THandle;
+begin
+  Result := True;
+  Pid := StrToIntDef(ExpandConstant('{param:ATTENDRE|0}'), 0);
+  if Pid > 0 then
+  begin
+    Poignee := OpenProcess(SYNCHRONIZE, False, Pid);
+    if Poignee <> 0 then
+    begin
+      WaitForSingleObject(Poignee, ATTENTE_MAX_MS);
+      CloseHandle(Poignee);
+    end;
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

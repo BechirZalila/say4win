@@ -65,7 +65,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: say4win-setup-${{ github.sha }}
-          path: dist/say4win-*-setup.exe
+          path: |
+            dist/say4win-*-setup.exe
+            dist/say4win-*-setup.exe.sha256
           retention-days: 14
       - name: Release (étiquette vX.Y.Z seulement)
         if: startsWith(github.ref, 'refs/tags/v')
@@ -78,5 +80,7 @@ jobs:
             echo "L'étiquette ${GITHUB_REF_NAME} ne correspond pas à la version $version" >&2
             exit 1
           fi
+          # L'empreinte est vérifiée par say4win avant d'installer une mise à jour.
           gh release create "${GITHUB_REF_NAME}" dist/say4win-*-setup.exe \
+            dist/say4win-*-setup.exe.sha256 \
             --title "say4win ${version}" --generate-notes

@@ -8,10 +8,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Aucune |
-| Statut de l'étape | Étape 7 terminée, en attente du feu vert pour l'étape 8 |
+| Étape en cours | Étape 8 : mises à jour |
+| Statut de l'étape | En cours |
 | Dernière étape terminée | Étape 7 : installateur |
-| Prochaine action | Demander le feu vert pour l'étape 8 (recette et première publication) |
+| Prochaine action | Vérifier la CI (mise à jour silencieuse réelle), puis contrôle manuel avec une *Release* simulée |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -212,7 +212,7 @@ Statut : **Validée**
 
 ### Étape 7 : installateur
 
-Statut : **Terminée, en attente du feu vert**
+Statut : **Validée**
 
 - [x] Script Inno Setup, compilé seulement dans la CI (rien à installer sur le poste) :
       installation par utilisateur dans `%LOCALAPPDATA%\Programs\say4win`,
@@ -220,12 +220,30 @@ Statut : **Terminée, en attente du feu vert**
       Démarrer », désinstallation propre (clé Run, paramètres en option).
 - [x] Construction de l'installateur dans la CI, publication dans les *Releases* sur
       étiquette `vX.Y.Z` (étape de publication écrite, pas encore exécutée : aucune
-      étiquette avant l'étape 8).
+      étiquette avant l'étape 9).
 - Tests (CI) : installation silencieuse, présence des fichiers et de la clé Run,
   désinstallation silencieuse, absence de résidus.
 - Contrôle manuel : installation par l'assistant sur un compte sans droits administrateur.
 
-### Étape 8 : recette et première publication
+### Étape 8 : mises à jour
+
+Statut : **En cours**
+
+- [ ] Module `mises_a_jour` : version publiée (API GitHub), comparaison avec
+      `__version__`, téléchargement, contrôle SHA-256, lancement de l'installateur
+      (CONCEPTION.md, 6.4).
+- [ ] Menu : case « Rechercher les mises à jour », « Rechercher maintenant », « Installer
+      la version X » ; paramètre `mises_a_jour` ; notifications ; recherche au démarrage
+      puis toutes les 24 heures.
+- [ ] Installateur : option de relance et attente de la fin de say4win ; mise à jour sans
+      toucher à « Lancer au démarrage ».
+- [ ] CI : fichier `.sha256` publié avec l'installateur dans la *Release*.
+- Tests : comparaison de versions, réponse de l'API simulée, empreinte fausse refusée,
+  menu, aucune lecture interrompue sans clic ; dans la CI, mise à jour silencieuse réelle
+  avec relance.
+- Contrôle manuel : *Release* simulée par un petit serveur local.
+
+### Étape 9 : recette et première publication
 
 Statut : À faire
 
@@ -233,6 +251,15 @@ Statut : À faire
       l'utilisateur.
 - [ ] README complétés (installation, usage, limites, confidentialité).
 - [ ] Étiquette `v0.1.0` et *Release* publique, **après accord explicite de l'utilisateur**.
+
+### Étape 10 : signature
+
+Statut : À faire (après la publication de 0.1.0)
+
+- [ ] Dossier de demande SignPath Foundation préparé (projet, politique de signature) ;
+      **demande déposée par l'utilisateur**.
+- [ ] Signature de `say4win.exe` et de l'installateur dans la CI après acceptation.
+- [ ] README : avertissement SmartScreen retiré ou mis à jour.
 
 ## Journal
 

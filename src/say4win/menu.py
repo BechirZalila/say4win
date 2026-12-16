@@ -40,6 +40,9 @@ class Actions(Protocol):
     def choisir_debit(self, debit: str) -> None: ...
     def basculer_demarrage(self) -> None: ...
     def basculer_panneau(self) -> None: ...
+    def basculer_mises_a_jour(self) -> None: ...
+    def rechercher_mises_a_jour(self) -> None: ...
+    def installer_mise_a_jour(self) -> None: ...
     def ouvrir_parametres(self) -> None: ...
     def ouvrir_journaux(self) -> None: ...
     def a_propos(self) -> None: ...
@@ -54,6 +57,8 @@ class Etat:
     """`pret`, `lecture` ou `erreur`."""
     voix_connues: Sequence[Voix] = ()
     demarrage_actif: bool = False
+    mise_a_jour: str | None = None
+    """Version plus récente publiée, à installer depuis le menu."""
 
 
 def joli_raccourci(texte: str) -> str:
@@ -146,6 +151,19 @@ def construire(etat: Etat, actions: Actions) -> list[Entree]:
         for debit in DEBITS
     )
 
+    mises_a_jour = (
+        Entree(t("menu.rechercher_auto"), actions.basculer_mises_a_jour, coche=p.mises_a_jour),
+        Entree(t("menu.rechercher_maintenant"), actions.rechercher_mises_a_jour),
+    )
+    installation = []
+    if etat.mise_a_jour:
+        installation.append(
+            Entree(
+                t("menu.installer_version", version=etat.mise_a_jour),
+                actions.installer_mise_a_jour,
+            )
+        )
+
     return [
         Entree(statut, actif=False),
         SEPARATEUR,
@@ -158,9 +176,11 @@ def construire(etat: Etat, actions: Actions) -> list[Entree]:
         SEPARATEUR,
         Entree(t("menu.panneau"), actions.basculer_panneau, coche=p.panneau),
         Entree(t("menu.demarrage"), actions.basculer_demarrage, coche=etat.demarrage_actif),
+        Entree(t("menu.mises_a_jour"), sous_menu=mises_a_jour),
         Entree(t("menu.ouvrir_parametres"), actions.ouvrir_parametres),
         Entree(t("menu.ouvrir_journaux"), actions.ouvrir_journaux),
         SEPARATEUR,
+        *installation,
         Entree(t("menu.a_propos"), actions.a_propos),
         Entree(t("menu.quitter"), actions.quitter),
     ]

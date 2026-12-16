@@ -80,6 +80,34 @@ def test_desinstallation_vise_les_dossiers_de_l_application(monkeypatch):
     assert r"ExpandConstant('{localappdata}\say4win')" in TEXTE
 
 
+def test_empreinte_au_format_sha256sum(tmp_path):
+    import hashlib
+
+    from say4win import mises_a_jour
+
+    setup = tmp_path / "say4win-0.2.0-setup.exe"
+    setup.write_bytes(b"installateur")
+    empreinte = installateur.ecrire_empreinte(setup)
+    assert empreinte.name == "say4win-0.2.0-setup.exe.sha256"
+    attendu = hashlib.sha256(b"installateur").hexdigest()
+    assert empreinte.read_text(encoding="ascii") == f"{attendu}  say4win-0.2.0-setup.exe\n"
+    # Relu par l'application : le téléchargement est accepté.
+    publication = mises_a_jour.Publication("0.2.0", "p", "i", "e")
+    contenus = {"e": empreinte.read_bytes(), "i": setup.read_bytes()}
+
+    def ouvrir(url):
+        import io
+
+        return io.BytesIO(contenus[url])
+
+    assert mises_a_jour.telecharger(publication, tmp_path / "t", ouvrir).exists()
+
+
+def test_relance_et_attente_dans_le_script():
+    assert "Check: OptionPresente('/RELANCER')" in TEXTE
+    assert "{param:ATTENDRE|0}" in TEXTE
+
+
 def test_commande_de_compilation():
     commande = installateur.commande(Path("ISCC.exe"), Path(r"C:\depot"), Path(r"C:\i.ico"))
     assert commande[0] == "ISCC.exe" and commande[-1] == str(ISS)
@@ -157,6 +185,19 @@ def desinstaller(*options: str) -> None:
         timeout=300,
     )
     assert attendre(lambda: not APP.exists() and not cle_existe(CLE_DESINSTALLATION))
+
+
+def processus_say4win() -> list[int]:
+    sortie = subprocess.run(
+        ["tasklist", "/FI", "IMAGENAME eq say4win.exe", "/FO", "CSV", "/NH"],
+        capture_output=True,
+        text=True,
+    ).stdout
+    return [
+        int(ligne.split('","')[1])
+        for ligne in sortie.splitlines()
+        if ligne.lower().startswith('"say4win.exe"')
+    ]
 
 
 def creer_donnees() -> None:
@@ -237,4 +278,28 @@ def test_mise_a_jour_par_dessus_une_installation():
     installer("")
     assert (APP / "say4win.exe").exists()
     assert not reste.exists()
+    desinstaller("/SUPPRIMERPARAMETRES")
+
+
+@pytest.mark.installateur
+@pytestmark_ci
+def test_mise_a_jour_silencieuse_attend_say4win_puis_le_relance():
+    from say4win import demarrage, mises_a_jour
+
+    installer("demarrage,menudemarrer")
+    demarrage.desactiver()  # case décochée depuis le menu après l'installation
+    # Processus qui tient lieu du say4win en train de se fermer.
+    ancien = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"])
+    debut = time.monotonic()
+    subprocess.run(mises_a_jour.commande_installation(SETUP, ancien.pid), check=True, timeout=300)
+    try:
+        assert time.monotonic() - debut >= 4  # /ATTENDRE
+        assert ancien.poll() is not None
+        assert attendre(lambda: bool(processus_say4win()), 60)  # /RELANCER
+        assert valeur_run() is None  # « Lancer au démarrage » laissé décoché
+        assert RACCOURCI.exists()  # tâche « menu Démarrer » de l'installation gardée
+    finally:
+        for pid in processus_say4win():
+            subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)
+        attendre(lambda: not processus_say4win(), 30)
     desinstaller("/SUPPRIMERPARAMETRES")

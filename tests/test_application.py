@@ -2,10 +2,12 @@ import asyncio
 import concurrent.futures
 import threading
 import uuid
+from pathlib import Path
 
 import pytest
 
 from say4win.application import Bascule, BoucleDeFond, DejaLance, InstanceUnique
+from say4win.parametres import charger
 
 
 @pytest.fixture
@@ -688,3 +690,149 @@ def test_nouvelle_lecture_et_arret_levent_la_pause(avec_panneau):
 def test_position_du_panneau_memorisee(avec_panneau):
     avec_panneau.memoriser_position(120, -40)
     assert avec_panneau.rechargeur.parametres.panneau_position == (120, -40)
+
+
+# Mises à jour (CONCEPTION.md, 6.4)
+
+
+class FauxService:
+    def __init__(self, publication=None, installee=True, echec=None):
+        from say4win.mises_a_jour import Publication
+
+        self.publication = publication or Publication("0.2.0", "https://page", "u", "e")
+        self.resultat = self.publication
+        self._installee = installee
+        self.echec = echec
+        self.appels = []
+
+    def rechercher(self):
+        self.appels.append("rechercher")
+        if isinstance(self.resultat, Exception):
+            raise self.resultat
+        return self.resultat
+
+    def telecharger(self, publication):
+        self.appels.append(("telecharger", publication.version))
+        if self.echec:
+            raise self.echec
+        return Path(r"C:\temp\say4win-0.2.0-setup.exe")
+
+    def installee(self):
+        return self._installee
+
+    def installer(self, chemin):
+        self.appels.append(("installer", chemin))
+
+    def ouvrir_page(self, url):
+        self.appels.append(("ouvrir_page", url))
+
+
+@pytest.fixture
+def avec_service(controleur):
+    service = FauxService()
+    controleur.mises_a_jour = service
+    controleur.en_fond = lambda fonction: fonction()  # synchrone en test
+    return controleur, service
+
+
+def test_case_des_mises_a_jour(controleur):
+    assert controleur.rechargeur.parametres.mises_a_jour
+    controleur.basculer_mises_a_jour()
+    assert not controleur.rechargeur.parametres.mises_a_jour
+    assert not charger(controleur.rechargeur.chemin).parametres.mises_a_jour
+
+
+def test_recherche_manuelle_trouve_une_version(avec_service):
+    controleur, service = avec_service
+    controleur.rechercher_mises_a_jour()
+    assert controleur.etat().mise_a_jour == "0.2.0"
+    assert controleur.bascule.signalements == [("maj_disponible", {"version": "0.2.0"})]
+
+
+def test_recherche_manuelle_deja_a_jour(avec_service):
+    controleur, service = avec_service
+    service.resultat = None
+    controleur.rechercher_mises_a_jour()
+    assert controleur.etat().mise_a_jour is None
+    assert controleur.bascule.signalements.codes() == ["maj_a_jour"]
+
+
+def test_recherche_manuelle_sans_reseau(avec_service):
+    controleur, service = avec_service
+    service.resultat = OSError("réseau")
+    controleur.rechercher_mises_a_jour()
+    assert controleur.bascule.signalements.codes() == ["maj_echec"]
+
+
+def test_recherche_automatique_notifie_une_seule_fois_par_version(avec_service):
+    controleur, service = avec_service
+    controleur.publication_trouvee(service.publication)
+    controleur.publication_trouvee(service.publication)
+    controleur.publication_trouvee(None)  # sans réseau ou à jour : rien
+    assert controleur.bascule.signalements.codes() == ["maj_disponible"]
+    assert controleur.etat().mise_a_jour == "0.2.0"
+    # Aucune lecture interrompue sans clic.
+    assert controleur.bascule.appels == []
+    assert len(controleur.affichages) >= 1
+
+
+def test_installer_arrete_la_lecture_telecharge_puis_installe(avec_service):
+    controleur, service = avec_service
+    controleur.publication_trouvee(service.publication)
+    controleur.installer_mise_a_jour()
+    assert controleur.bascule.appels == [("arreter",)]
+    assert service.appels == [
+        ("telecharger", "0.2.0"),
+        ("installer", Path(r"C:\temp\say4win-0.2.0-setup.exe")),
+    ]
+    assert controleur.bascule.signalements.codes() == ["maj_disponible", "maj_telechargement"]
+
+
+def test_installer_refuse_un_fichier_corrompu(avec_service):
+    from say4win.mises_a_jour import EmpreinteInvalide
+
+    controleur, service = avec_service
+    service.echec = EmpreinteInvalide("empreinte différente")
+    controleur.publication_trouvee(service.publication)
+    controleur.installer_mise_a_jour()
+    assert ("installer", Path(r"C:\temp\say4win-0.2.0-setup.exe")) not in service.appels
+    assert controleur.bascule.signalements.codes()[-1] == "maj_corrompue"
+
+
+def test_installer_sans_reseau(avec_service):
+    controleur, service = avec_service
+    service.echec = OSError("réseau")
+    controleur.publication_trouvee(service.publication)
+    controleur.installer_mise_a_jour()
+    assert controleur.bascule.signalements.codes()[-1] == "maj_impossible"
+    assert service.appels == [("telecharger", "0.2.0")]
+
+
+def test_copie_non_installee_ouvre_la_page(avec_service):
+    controleur, service = avec_service
+    service._installee = False
+    controleur.publication_trouvee(service.publication)
+    controleur.installer_mise_a_jour()
+    assert service.appels == [("ouvrir_page", "https://page")]
+    assert controleur.bascule.appels == []
+
+
+def test_installer_sans_version_disponible_ne_fait_rien(avec_service):
+    controleur, service = avec_service
+    controleur.installer_mise_a_jour()
+    assert service.appels == []
+
+
+def test_messages_des_mises_a_jour():
+    from say4win.application import message
+
+    for code, valeurs in [
+        ("maj_disponible", {"version": "0.2.0"}),
+        ("maj_a_jour", {"version": "0.1.0"}),
+        ("maj_echec", {}),
+        ("maj_telechargement", {"version": "0.2.0"}),
+        ("maj_corrompue", {}),
+        ("maj_impossible", {}),
+    ]:
+        texte = message(code, OSError("x"), **valeurs)
+        assert texte != code and "{" not in texte

@@ -70,6 +70,7 @@ def test_structure_du_menu():
         "-",
         "Afficher le panneau de lecture",
         "Lancer au démarrage de Windows",
+        "Mises à jour",
         "Ouvrir le fichier de paramètres",
         "Ouvrir le dossier des journaux",
         "-",
@@ -233,3 +234,28 @@ def test_voix_alternatives_de_la_conception_toujours_proposees():
 def test_case_du_panneau(actif):
     entrees, _ = menu(parametres=Parametres(panneau=actif))
     assert entree(entrees, "Afficher le panneau de lecture").coche is actif
+
+
+@pytest.mark.parametrize("actif", [True, False])
+def test_sous_menu_des_mises_a_jour(actif):
+    entrees, actions = menu(parametres=Parametres(mises_a_jour=actif))
+    sous_menu = entree(entrees, "Mises à jour").sous_menu
+    assert libelles(sous_menu) == ["Rechercher automatiquement", "Rechercher maintenant"]
+    assert sous_menu[0].coche is actif
+    assert sous_menu[1].coche is None
+    for e in sous_menu:
+        e.action()
+    assert [nom for nom, *_ in actions.appels] == [
+        "basculer_mises_a_jour",
+        "rechercher_mises_a_jour",
+    ]
+
+
+def test_entree_d_installation_si_une_version_est_disponible():
+    entrees, _ = menu()
+    assert not any(e.libelle.startswith("Installer") for e in entrees)
+    entrees, actions = menu(mise_a_jour="0.2.0")
+    installer = entree(entrees, "Installer la version 0.2.0")
+    assert entrees.index(installer) == entrees.index(entree(entrees, "À propos")) - 1
+    installer.action()
+    assert actions.appels == [("installer_mise_a_jour",)]

@@ -33,6 +33,7 @@ bibliothèque `edge-tts`.
 | Interface bilingue | Menus, notifications et installateur en français et en anglais, selon la langue de Windows, modifiable dans les paramètres. |
 | Installation | Assistant d'installation par utilisateur, sans droits administrateur (section 6). |
 | Dépôt public | GitHub, licence MIT, README avec mention claire de l'envoi du texte à Microsoft. |
+| Mises à jour | Recherche des nouvelles versions sur GitHub, installation au clic (section 6.4). |
 
 ### Hors version 1 (pistes pour la suite)
 
@@ -41,8 +42,7 @@ bibliothèque `edge-tts`.
 - Repli hors ligne sur les voix OneCore de Windows quand le réseau manque.
 - Fenêtre de paramètres complète (changement du raccourci à la souris, écoute d'essai des voix).
 - Surlignage du passage lu, pause et reprise, lecture du presse-papiers sans sélection.
-- Exécutable signé (voir section 6.3).
-- Mise à jour automatique.
+- Exécutable signé (voir section 6.3), prévu juste après la première publication.
 
 ## 3. Architecture
 
@@ -341,8 +341,32 @@ say4win/
 ### 6.3 Signature
 
 Un exécutable non signé déclenche l'avertissement SmartScreen chez les autres
-utilisateurs. La version 1 est publiée non signée, avec une note dans le README. Pour la
-suite, SignPath.io propose une signature gratuite aux projets libres.
+utilisateurs. La version 0.1.0 est publiée non signée, avec une note dans le README. La
+signature vient juste après (étape 10 de PLAN.md) : SignPath Foundation signe gratuitement
+les projets libres, depuis GitHub Actions ; l'auteur dépose lui-même la demande, qui
+suppose un projet déjà publié. Le certificat est celui de la fondation, la réputation
+SmartScreen s'acquiert ensuite au fil des téléchargements.
+
+### 6.4 Mises à jour
+
+- Recherche au démarrage (après 30 secondes) puis toutes les 24 heures, par l'API publique
+  de GitHub (`releases/latest` du dépôt), sans compte ni jeton. Désactivable : case
+  « Rechercher les mises à jour » du menu (champ `mises_a_jour`, vrai par défaut) ; le
+  README signale que GitHub voit alors l'adresse IP. L'entrée « Rechercher maintenant »
+  reste disponible.
+- Version plus récente que `__version__` : notification une seule fois par version, et
+  entrée de menu « Installer la version X ».
+- Au clic : arrêt de la lecture en cours, téléchargement de l'installateur de la
+  *Release* dans `%TEMP%`, contrôle de son empreinte SHA-256 (fichier `.sha256` publié à
+  côté par la CI), puis say4win libère son mutex, lance l'installateur en mode
+  `/SILENT` (barre de progression visible) et se ferme. L'installateur attend la fin du
+  processus, remplace les fichiers en gardant les tâches choisies à l'installation
+  (sauf « Lancer au démarrage », laissé à l'état choisi depuis le menu) et relance say4win.
+- En cas d'échec (réseau, empreinte fausse), notification et rien n'est installé.
+- Application lancée sans installation (dossier `dist`, ou `python -m say4win`) :
+  l'entrée ouvre la page de la *Release* au lieu d'installer.
+- L'empreinte protège contre un fichier corrompu, pas contre un dépôt compromis ; la
+  signature (6.3) complétera ce contrôle.
 
 ## 7. Risques
 
@@ -394,3 +418,4 @@ suite, SignPath.io propose une signature gratuite aux projets libres.
 | Panneau de lecture | Ajouté avant l'empaquetage : pause et arrêt, bas au centre puis position mémorisée, fermeture automatique, désactivable (16 décembre 2026, section 4.6 bis) |
 | Interface | Bilingue français et anglais ; README en anglais (`README.md`) et en français (`README.fr.md`) |
 | Windows | Windows 11 uniquement |
+| Mises à jour et signature | Ajoutées à la demande de l'utilisateur (16 décembre 2026) : mises à jour avant la première publication, pour que les utilisateurs de 0.1.0 les reçoivent ; installation au clic après notification, désactivable. Signature par SignPath Foundation juste après 0.1.0 (section 6.3). |

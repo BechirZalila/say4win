@@ -6,6 +6,7 @@ Produit dist/say4win-<version>-setup.exe. Inno Setup 6 est préinstallé sur l'i
 windows-latest de GitHub Actions ; il n'est pas installé sur le poste (voir CLAUDE.md).
 """
 
+import hashlib
 import os
 import subprocess
 import sys
@@ -48,13 +49,24 @@ def commande(compilateur: Path, racine: Path, icone: Path, version: str = __vers
     ]
 
 
+def ecrire_empreinte(installateur: Path) -> Path:
+    """Fichier `.sha256` au format de sha256sum, publié avec l'installateur et vérifié par
+    say4win avant une mise à jour (CONCEPTION.md, 6.4)."""
+    empreinte = hashlib.sha256(installateur.read_bytes()).hexdigest()
+    chemin = installateur.with_name(installateur.name + ".sha256")
+    chemin.write_text(f"{empreinte}  {installateur.name}\n", encoding="ascii", newline="\n")
+    return chemin
+
+
 def compiler() -> Path:
     racine = outils.RACINE
     if not (racine / "dist" / "say4win" / "say4win.exe").exists():
         raise SystemExit("dist/say4win absent : lancer d'abord installer/construire.py.")
     icone = outils.ecrire_icone(racine / "build" / "say4win.ico")
     subprocess.run(commande(iscc(), racine, icone), check=True)
-    return racine / "dist" / f"say4win-{__version__}-setup.exe"
+    installateur = racine / "dist" / f"say4win-{__version__}-setup.exe"
+    ecrire_empreinte(installateur)
+    return installateur
 
 
 if __name__ == "__main__":

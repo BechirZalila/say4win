@@ -34,6 +34,7 @@ def test_valeurs_par_defaut_de_la_conception():
         "interface": "auto",
         "panneau": True,
         "panneau_position": None,
+        "mises_a_jour": True,
     }
 
 
@@ -110,6 +111,7 @@ def test_champs_absents_par_defaut_sans_signalement():
         ("interface", "de"),
         ("panneau", "oui"),
         ("panneau_position", [1, 2, 3]),
+        ("mises_a_jour", "oui"),
         ("panneau_position", ["a", 2]),
         ("panneau_position", [True, 2]),
         ("panneau_position", [10**6, 0]),

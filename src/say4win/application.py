@@ -176,6 +176,12 @@ def message(code: str, erreur: BaseException | None = None, **valeurs: object) -
         "raccourci_change": lambda: t("notif.raccourci_change", **valeurs),
         "raccourci_conserve": lambda: t("notif.raccourci_conserve", **valeurs),
         "raccourci_pris": lambda: t("notif.raccourci_pris", **valeurs),
+        "maj_disponible": lambda: t("notif.maj_disponible", **valeurs),
+        "maj_a_jour": lambda: t("notif.maj_a_jour", **valeurs),
+        "maj_echec": lambda: t("notif.maj_echec"),
+        "maj_telechargement": lambda: t("notif.maj_telechargement", **valeurs),
+        "maj_corrompue": lambda: t("notif.maj_corrompue"),
+        "maj_impossible": lambda: t("notif.maj_impossible", detail=erreur),
     }
     return messages[code]() if code in messages else code
 
@@ -294,6 +300,7 @@ class Controleur:
         raccourci: Callable[[], str],
         raccourci_actif: Callable[[], bool] = lambda: True,
         sortie=None,
+        mises_a_jour=None,
     ):
         self.rechargeur = rechargeur
         self.bascule = bascule
@@ -306,6 +313,13 @@ class Controleur:
         self._raccourci = raccourci
         self._raccourci_actif = raccourci_actif
         self.sortie = sortie
+        self.mises_a_jour = mises_a_jour
+        """`mises_a_jour.Service` (None : fonction absente, en test)."""
+        self.publication = None
+        self._notifiees: set[str] = set()
+        self.en_fond: Callable[[Callable[[], None]], None] = lambda fonction: threading.Thread(
+            target=fonction, name="mises-a-jour", daemon=True
+        ).start()
         self.panneau = None
         self.statut = "pret"
         self.voix_connues: Sequence[Voix] = ()
@@ -321,6 +335,7 @@ class Controleur:
             statut=statut,
             voix_connues=self.voix_connues,
             demarrage_actif=self.demarrage.est_active(),
+            mise_a_jour=self.publication.version if self.publication else None,
         )
 
     def rafraichir(self) -> None:
@@ -405,6 +420,72 @@ class Controleur:
         actif = self.demarrage.definir(not self.demarrage.est_active())
         self.rechargeur.modifier(demarrage_auto=actif)
 
+    # Mises à jour (CONCEPTION.md, 6.4)
+
+    def basculer_mises_a_jour(self) -> None:
+        self.rechargeur.modifier(mises_a_jour=not self.rechargeur.parametres.mises_a_jour)
+
+    def publication_trouvee(self, publication) -> None:
+        """Résultat d'une recherche automatique : notification une fois par version."""
+        if publication is None:
+            return
+        self.publication = publication
+        if publication.version not in self._notifiees:
+            self._notifiees.add(publication.version)
+            self.bascule.signaler("maj_disponible", version=publication.version)
+        self.rafraichir()
+
+    def rechercher_mises_a_jour(self) -> None:
+        """« Rechercher maintenant » : le résultat est toujours notifié."""
+        from say4win import __version__
+
+        if self.mises_a_jour is None:
+            return
+
+        def rechercher() -> None:
+            try:
+                publication = self.mises_a_jour.rechercher()
+            except Exception as erreur:
+                journal.warning("Recherche des mises à jour impossible : %r", erreur)
+                self.bascule.signaler("maj_echec", erreur)
+                return
+            if publication is None:
+                self.bascule.signaler("maj_a_jour", version=__version__)
+                return
+            self._notifiees.discard(publication.version)
+            self.publication_trouvee(publication)
+
+        self.en_fond(rechercher)
+
+    def installer_mise_a_jour(self) -> None:
+        """« Installer la version X » : arrêt de la lecture, téléchargement vérifié, puis
+        installation (say4win se ferme et l'installateur le relance)."""
+        from say4win.mises_a_jour import EmpreinteInvalide
+
+        publication, service = self.publication, self.mises_a_jour
+        if publication is None or service is None:
+            return
+        if not service.installee():
+            service.ouvrir_page(publication.page)
+            return
+        self.bascule.arreter()
+        self.bascule.signaler("maj_telechargement", version=publication.version)
+
+        def installer() -> None:
+            try:
+                chemin = service.telecharger(publication)
+            except EmpreinteInvalide as erreur:
+                journal.error("Mise à jour refusée : %s", erreur)
+                self.bascule.signaler("maj_corrompue", erreur)
+                return
+            except Exception as erreur:
+                journal.error("Téléchargement de la mise à jour impossible : %r", erreur)
+                self.bascule.signaler("maj_impossible", erreur)
+                return
+            service.installer(chemin)
+
+        self.en_fond(installer)
+
 
 SILENCIEUX = {"parametres_recharges"}
 """Signalements écrits dans la console et le journal, sans notification Windows."""
@@ -423,7 +504,7 @@ def executer(
     import os
     import subprocess
 
-    from say4win import __version__, demarrage, journaux, selection
+    from say4win import __version__, demarrage, journaux, mises_a_jour, selection
     from say4win.hotkey import Raccourci, RaccourciInvalide
     from say4win.lecture import SortieMiniaudio
     from say4win.panneau import Panneau, rendre_sensible_au_dpi
@@ -496,6 +577,14 @@ def executer(
         repertoire.mkdir(parents=True, exist_ok=True)
         os.startfile(repertoire)
 
+    def installer_mise_a_jour(installateur: Path) -> None:
+        # L'installateur attend la fin de ce processus (/ATTENDRE) puis relance say4win :
+        # le mutex est libéré avant, pour que l'assistant ne refuse pas de s'exécuter.
+        journal.info("Mise à jour : lancement de l'installateur, fermeture de say4win")
+        instance.liberer()
+        mises_a_jour.lancer_installation(installateur)
+        boucle_raccourci.arreter()
+
     controleur = Controleur(
         rechargeur,
         bascule,
@@ -515,6 +604,7 @@ def executer(
         raccourci=lambda: boucle_raccourci.texte if boucle_raccourci else texte_raccourci,
         raccourci_actif=lambda: boucle_raccourci is not None and boucle_raccourci.actif,
         sortie=sortie,
+        mises_a_jour=mises_a_jour.Service(installer=installer_mise_a_jour),
     )
     sortie.sur_son = controleur.son_commence
     panneau = Panneau(
@@ -538,6 +628,13 @@ def executer(
                 f.cancelled()
                 or f.exception() is not None
                 or controleur.definir_voix_connues(f.result())
+            )
+        )
+        fond.soumettre(
+            mises_a_jour.rechercher_periodiquement(
+                controleur.mises_a_jour.rechercher,
+                controleur.publication_trouvee,
+                actif=lambda: rechargeur.parametres.mises_a_jour,
             )
         )
         controleur.rafraichir()
