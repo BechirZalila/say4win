@@ -8,10 +8,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Aucune |
-| Statut de l'étape | Étape 9 terminée, 0.1.0 publiée ; en attente du feu vert pour l'étape 10 |
+| Étape en cours | Étape 10 : signature |
+| Statut de l'étape | En cours : préparation (la demande sera déposée plus tard) |
 | Dernière étape terminée | Étape 9 : recette et première publication |
-| Prochaine action | Demander le feu vert pour l'étape 10 (signature) |
+| Prochaine action | Vérifier la CI, puis contrôle de la page de confidentialité et de l'option de l'assistant |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -245,7 +245,7 @@ Statut : **Validée**
 
 ### Étape 9 : recette et première publication
 
-Statut : **Terminée, en attente du feu vert**
+Statut : **Validée**
 
 - [x] Critères d'acceptation de la section 8 de la conception, un par un, devant
       l'utilisateur (les 7 validés le 2026-12-16 sur l'installateur 0.1.0 de 2b3dcee).
@@ -255,12 +255,20 @@ Statut : **Terminée, en attente du feu vert**
 
 ### Étape 10 : signature
 
-Statut : À faire (après la publication de 0.1.0)
+Statut : **En cours**
 
-- [ ] Dossier de demande SignPath Foundation préparé (projet, politique de signature) ;
-      **demande déposée par l'utilisateur**.
-- [ ] Signature de `say4win.exe` et de l'installateur dans la CI après acceptation.
-- [ ] README : avertissement SmartScreen retiré ou mis à jour.
+- [ ] `PRIVACY.md` et section « Code signing policy » des README (exigences de SignPath
+      Foundation).
+- [ ] Installateur : page de confidentialité (FR/EN) et option « rechercher les mises à
+      jour automatiquement » ; version du produit identique sur l'exe et l'installateur.
+- [ ] CI : signature de `say4win.exe` puis de l'installateur sur étiquette, inactive tant
+      que les réglages SignPath ne sont pas définis ; empreinte calculée après signature.
+- [ ] Dossier de demande (`installer/signpath/`) : réponses du formulaire, configurations
+      d'artefacts, réglages à faire après acceptation.
+- [ ] **Demande déposée par l'utilisateur**, plus tard, quand say4win aura de l'usage ;
+      puis réglages SignPath et première publication signée (hors de cette étape).
+- Tests : option des mises à jour (installation neuve, fichier existant, mise à jour
+  silencieuse), page de confidentialité présente, étapes de signature conditionnées.
 
 ## Journal
 

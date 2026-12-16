@@ -50,9 +50,85 @@ jobs:
         run: python installer/construire.py
       - name: Tests de l'application construite
         run: python -m pytest -m empaquetage
+      # Signature (CONCEPTION.md 6.3) : seulement sur étiquette vX.Y.Z, et seulement quand
+      # les réglages SignPath existent (variables SIGNPATH_ORGANIZATION_ID,
+      # SIGNPATH_PROJECT_SLUG, SIGNPATH_SIGNING_POLICY_SLUG, secret SIGNPATH_API_TOKEN ;
+      # voir installer/signpath/DEMANDE.md). Chaque demande attend l'approbation manuelle
+      # de l'auteur dans SignPath.
+      - name: Signature active ?
+        id: signature
+        if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: bash
+        run: |
+          echo "active=true" >> "$GITHUB_OUTPUT"
+          echo "version=$(python -c 'import say4win; print(say4win.__version__)')" >> "$GITHUB_OUTPUT"
+      - name: Exe à signer
+        id: exe-non-signe
+        if: steps.signature.outputs.active == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: say4win-exe-non-signe
+          path: dist/say4win/say4win.exe
+          retention-days: 1
+      - name: Signature de say4win.exe
+        if: steps.signature.outputs.active == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: application
+          github-artifact-id: ${{ steps.exe-non-signe.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.signature.outputs.version }}"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: build/signe-exe
+      - name: Exe signé dans dist
+        if: steps.signature.outputs.active == 'true'
+        shell: pwsh
+        run: |
+          Copy-Item build/signe-exe/say4win.exe dist/say4win/say4win.exe -Force
+          $etat = (Get-AuthenticodeSignature dist/say4win/say4win.exe).Status
+          if ($etat -ne 'Valid') { throw "Signature de say4win.exe : $etat" }
       # Inno Setup 6 est préinstallé sur l'image windows-latest.
       - name: Installateur (Inno Setup)
         run: python installer/installateur.py
+      - name: Installateur à signer
+        id: installateur-non-signe
+        if: steps.signature.outputs.active == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: say4win-setup-non-signe
+          path: dist/say4win-*-setup.exe
+          retention-days: 1
+      - name: Signature de l'installateur
+        if: steps.signature.outputs.active == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: installateur
+          github-artifact-id: ${{ steps.installateur-non-signe.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.signature.outputs.version }}"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: build/signe-installateur
+      # L'empreinte publiée doit être celle de l'installateur signé.
+      - name: Installateur signé et empreinte
+        if: steps.signature.outputs.active == 'true'
+        shell: pwsh
+        run: |
+          Copy-Item build/signe-installateur/say4win-*-setup.exe dist/ -Force
+          Get-ChildItem dist/say4win-*-setup.exe | ForEach-Object {
+            $etat = (Get-AuthenticodeSignature $_.FullName).Status
+            if ($etat -ne 'Valid') { throw "Signature de $($_.Name) : $etat" }
+          }
+          python installer/installateur.py --empreinte
       - name: Tests de l'installateur (installation et désinstallation réelles)
         run: python -m pytest -m installateur
       - name: Artefact (application)

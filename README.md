@@ -16,11 +16,13 @@ Press the shortcut again to stop.
    [latest release](https://github.com/BechirZalila/say4win/releases/latest).
 2. Run it. It installs for your account only, in `%LOCALAPPDATA%\Programs\say4win`,
    without administrator rights. The wizard follows the Windows language (French or
-   English) and offers two options: start say4win with Windows, and a Start menu shortcut.
+   English), shows the [privacy policy](PRIVACY.md) and offers three options: start
+   say4win with Windows, a Start menu shortcut, and automatic update checks.
 
 The installer and the program are **not signed yet**, so Windows SmartScreen may show
 "Windows protected your PC". Click **More info**, then **Run anyway**. Some antivirus
-programs may also ask for confirmation. Signing is planned for a later version.
+programs may also ask for confirmation. Signing is planned for a later version (see
+[Code signing policy](#code-signing-policy)).
 
 Requirements: Windows 11 (64-bit) and an Internet connection.
 
@@ -75,6 +77,8 @@ settings as well.
 
 ## Privacy
 
+Full details in the [privacy policy](PRIVACY.md).
+
 - say4win uses the online text-to-speech service behind Microsoft Edge's "Read aloud"
   feature, through the [`edge-tts`](https://github.com/rany2/edge-tts) library. **The text
   you ask it to read is sent to Microsoft.** Do not use say4win on text you are not
@@ -98,6 +102,26 @@ settings as well.
 - Language detection works best on full sentences; a short fragment whose language is
   uncertain keeps the language of the previous sentence.
 - Windows 11 only. Not signed (see Installation).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+Status: the application to SignPath Foundation is in preparation. Until it is accepted,
+releases (including 0.1.0) are not signed. Once it is, `say4win.exe` and the installer
+of every release are signed.
+
+- Committers and reviewers: [members of the repository](https://github.com/BechirZalila/say4win/graphs/contributors),
+  currently [Bechir Zalila](https://github.com/BechirZalila). Changes from other
+  contributors are reviewed before they are merged.
+- Approvers: [Bechir Zalila](https://github.com/BechirZalila), owner of the repository,
+  who approves every signing request by hand.
+- Only binaries built from this repository by GitHub Actions on GitHub-hosted runners are
+  signed. Third-party libraries shipped with say4win (Python runtime and packages) are
+  not signed by this project.
+- Privacy: see the [privacy policy](PRIVACY.md). say4win sends the text you ask it to
+  read to Microsoft's text-to-speech service, and checks GitHub for updates unless you
+  turn this off.
 
 ## Development
 

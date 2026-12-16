@@ -21,6 +21,9 @@ AppPublisherURL=https://github.com/BechirZalila/say4win
 AppSupportURL=https://github.com/BechirZalila/say4win/issues
 VersionInfoVersion={#VersionNum}
 VersionInfoProductName=say4win
+; Nom et version du produit identiques à ceux de say4win.exe (exigence de SignPath).
+VersionInfoProductVersion={#VersionNum}
+VersionInfoProductTextVersion={#Version}
 VersionInfoDescription=say4win setup
 ; Installation par utilisateur, sans droits administrateur : {userpf} vaut
 ; %LOCALAPPDATA%\Programs.
@@ -46,20 +49,26 @@ AppMutex=Local\say4win-instance-unique
 ShowLanguageDialog=auto
 
 [Languages]
-Name: "french"; MessagesFile: "compiler:Languages\French.isl"
-Name: "english"; MessagesFile: "compiler:Default.isl"
+; Page de confidentialité avant les options (CONCEPTION.md 6.2, PRIVACY.md).
+Name: "french"; MessagesFile: "compiler:Languages\French.isl"; \
+  InfoBeforeFile: "confidentialite.fr.txt"
+Name: "english"; MessagesFile: "compiler:Default.isl"; \
+  InfoBeforeFile: "confidentialite.en.txt"
 
 [CustomMessages]
 french.TacheDemarrage=Lancer say4win au démarrage de Windows
 english.TacheDemarrage=Start say4win with Windows
 french.TacheMenu=Créer un raccourci dans le menu Démarrer
 english.TacheMenu=Create a Start menu shortcut
+french.TacheMisesAJour=Rechercher les mises à jour automatiquement (GitHub)
+english.TacheMisesAJour=Check for updates automatically (GitHub)
 french.SupprimerParametres=Supprimer aussi vos paramètres de say4win (voix, langues, raccourci) ?
 english.SupprimerParametres=Also delete your say4win settings (voices, languages, shortcut)?
 
 [Tasks]
 Name: "demarrage"; Description: "{cm:TacheDemarrage}"
 Name: "menudemarrer"; Description: "{cm:TacheMenu}"
+Name: "majauto"; Description: "{cm:TacheMisesAJour}"
 
 [InstallDelete]
 ; Mise à jour : les fichiers d'une ancienne version qui n'existent plus ne doivent pas rester.
@@ -127,6 +136,50 @@ begin
       CloseHandle(Poignee);
     end;
   end;
+end;
+
+{ Option « Rechercher les mises à jour » décochée : "mises_a_jour": false dans les
+  paramètres (say4win.parametres), sans toucher aux autres champs. Le fichier est écrit
+  par say4win en JSON indenté ; il est créé s'il n'existe pas encore. }
+procedure DesactiverMisesAJour();
+var
+  Chemin: String;
+  Texte: AnsiString;
+  Position: Integer;
+  Suite: AnsiString;
+begin
+  Chemin := ExpandConstant('{userappdata}\say4win\parametres.json');
+  if not LoadStringFromFile(Chemin, Texte) then
+  begin
+    ForceDirectories(ExtractFileDir(Chemin));
+    SaveStringToFile(Chemin, '{' + #10 + '  "mises_a_jour": false' + #10 + '}' + #10, False);
+    Exit;
+  end;
+  Position := Pos('"mises_a_jour": true', Texte);
+  if Position > 0 then
+    Texte := Copy(Texte, 1, Position - 1) + '"mises_a_jour": false' +
+      Copy(Texte, Position + Length('"mises_a_jour": true'), MaxInt)
+  else if Pos('"mises_a_jour"', Texte) = 0 then
+  begin
+    Position := Pos('{', Texte);
+    if Position = 0 then
+      Exit;  { fichier illisible : say4win le signalera, on n'y touche pas }
+    Suite := Trim(Copy(Texte, Position + 1, MaxInt));
+    if Copy(Suite, 1, 1) = '}' then
+      Texte := Copy(Texte, 1, Position) + #10 + '  "mises_a_jour": false' + #10 + Suite
+    else
+      Texte := Copy(Texte, 1, Position) + #10 + '  "mises_a_jour": false,' +
+        Copy(Texte, Position + 1, MaxInt);
+  end
+  else
+    Exit;  { déjà à false }
+  SaveStringToFile(Chemin, Texte, False);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and not WizardIsTaskSelected('majauto') then
+    DesactiverMisesAJour();
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

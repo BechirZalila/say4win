@@ -1,0 +1,13 @@
+﻿say4win and your privacy
+
+say4win has no account, no telemetry and no advertising. It connects to two online services:
+
+1. Text to speech (Microsoft)
+When you ask for a reading, the text is sent to Microsoft Edge's online text-to-speech service, which returns the audio. Microsoft receives the text, your IP address and the chosen voice. Nothing is sent when you do not ask for a reading. Do not use say4win on text you are not allowed to share.
+
+2. Update checks (GitHub)
+At startup, then once a day, say4win asks GitHub (api.github.com) for the latest release. GitHub receives your IP address and the say4win version. You can turn these checks off on the next page ("Check for updates automatically" option) or later in the tray menu, "Updates". An update is installed only when you click.
+
+say4win's logs never contain the text being read.
+
+Full policy: PRIVACY.md, https://github.com/BechirZalila/say4win/blob/main/PRIVACY.md

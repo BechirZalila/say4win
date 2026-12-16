@@ -45,6 +45,7 @@ Règles de tenue (voir aussi CLAUDE.md) :
 | 26 | 2026-12-16 | Poste | Clonage de lingua-rs très lent | contourné |
 | 27 | 2026-12-16 | CI | Test des licences en échec sur la CI seulement | résolu |
 | 28 | 2026-12-16 | Poste | Dossier de l'application à moitié supprimé par le script de récupération | résolu |
+| 29 | 2026-12-16 | Poste | Formulaire de SignPath illisible hors navigateur | contourné |
 
 ## Trouvailles par domaine
 
@@ -93,6 +94,7 @@ Règles de tenue (voir aussi CLAUDE.md) :
 - Kaspersky bloque certains exécutables de compilation fraîchement créés (faux positif) : construire dans la CI plutôt que de toucher à l'antivirus. (#24, #25)
 - Ne pas recloner un dépôt lourd : réutiliser le clone existant, ou passer par la CI. (#26)
 - Supprimer un dossier peut-être utilisé (application lancée) : le renommer d'abord ; un `rmtree` direct le laisse à moitié effacé. (#28)
+- Un formulaire intégré par un service tiers (HubSpot) n'apparaît ni dans une lecture de page sans navigateur ni dans le texte de la page : le lire en captures d'écran dans le navigateur intégré, sans rien remplir. (#29)
 
 ## Environnement
 
@@ -346,3 +348,17 @@ est fiable ; sinon elle est marquée « heure non relevée ». À partir de #28,
 - **À retenir** : sous Windows, tester qu'un dossier est libre en le renommant avant de le supprimer.
 
 **Bilan** : l'application fonctionne de bout en bout jusqu'à l'exécutable de 91 Mo, construit par la CI ; les constructions se font désormais seulement dans la CI (outils de construction retirés du poste). Points fragiles : la compilation locale de lingua (antivirus), les tests `windows` qui dépendent du presse-papiers réel, et la liste des voix de Microsoft qui peut encore changer.
+
+## Session du 2026-12-16 (soir) : étapes 7 à 10
+
+### [2026-12-16 21:13] #29 : Formulaire de SignPath illisible hors navigateur
+- **Contexte** : étape 10, préparation de la demande à SignPath Foundation.
+- **Symptôme** : la page https://signpath.org/apply ne renvoie que son titre, « Apply for a free SignPath.io subscription », par une lecture sans navigateur comme par le texte de la page dans le navigateur intégré ; l'adresse directe du formulaire répond « This page can only be accessed within an iframe » (HTTP 403).
+- **Diagnostic** : le formulaire est un module HubSpot chargé dans une iframe d'un autre domaine (`js-eu1.hsforms.net`), refusé hors de la page qui l'intègre et invisible au texte de la page.
+- **Cause** : *certaine*.
+- **Pistes écartées** : lecture sans navigateur ; ouverture directe de l'iframe (403).
+- **Résolution** : captures d'écran successives de la page dans le navigateur intégré, en faisant défiler, sans rien saisir ; champs relevés dans `installer/signpath/DEMANDE.md`.
+- **Statut** : contourné.
+- **À retenir** : pour lire un formulaire tiers intégré, passer directement aux captures d'écran.
+
+**Bilan** : installateur (étape 7), mises à jour (étape 8) et première publication 0.1.0 (étape 9) faits ; la signature (étape 10) est préparée et attend le dépôt de la demande par l'auteur. Un seul incident non évident sur ces étapes, signe que les règles du journal (constructions dans la CI, terminal de l'utilisateur pour l'application réelle) ont évité les pièges déjà rencontrés.

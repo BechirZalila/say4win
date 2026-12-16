@@ -103,6 +103,30 @@ def test_empreinte_au_format_sha256sum(tmp_path):
     assert mises_a_jour.telecharger(publication, tmp_path / "t", ouvrir).exists()
 
 
+@pytest.mark.parametrize("langue", ["fr", "en"])
+def test_page_de_confidentialite_dans_chaque_langue(langue):
+    fichier = RACINE / "installer" / f"confidentialite.{langue}.txt"
+    assert fichier.read_bytes().startswith(b"\xef\xbb\xbf")  # UTF-8 lu comme tel
+    texte = fichier.read_text(encoding="utf-8-sig")
+    assert "Microsoft" in texte and "GitHub" in texte and "PRIVACY.md" in texte
+    assert f'InfoBeforeFile: "confidentialite.{langue}.txt"' in TEXTE
+
+
+def test_option_des_mises_a_jour():
+    assert re.search(r'^Name: "majauto"; Description: "\{cm:TacheMisesAJour\}"$', TEXTE, re.M)
+    assert "WizardIsTaskSelected('majauto')" in TEXTE
+
+
+def test_meme_nom_et_version_de_produit_que_l_exe():
+    # Exigence de SignPath Foundation pour tous les fichiers signés.
+    assert reglage("VersionInfoProductName") == "say4win"
+    assert reglage("VersionInfoProductTextVersion") == "{#Version}"
+    assert reglage("VersionInfoProductVersion") == "{#VersionNum}"
+    spec = (RACINE / "installer" / "say4win.spec").read_text(encoding="utf-8")
+    assert 'StringStruct("ProductName", "say4win")' in spec
+    assert 'StringStruct("ProductVersion", __version__)' in spec
+
+
 def test_relance_et_attente_dans_le_script():
     assert "Check: OptionPresente('/RELANCER')" in TEXTE
     assert "{param:ATTENDRE|0}" in TEXTE
@@ -303,3 +327,134 @@ def test_mise_a_jour_silencieuse_attend_say4win_puis_le_relance():
             subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)
         attendre(lambda: not processus_say4win(), 30)
     desinstaller("/SUPPRIMERPARAMETRES")
+
+
+def lire_parametres():
+    from say4win.parametres import charger
+
+    return charger(PARAMETRES / "parametres.json")
+
+
+@pytest.mark.installateur
+@pytestmark_ci
+def test_option_mises_a_jour_decochee_sans_parametres():
+    import shutil
+
+    shutil.rmtree(PARAMETRES, ignore_errors=True)
+    installer("menudemarrer")
+    try:
+        chargement = lire_parametres()
+        assert not chargement.illisible and not chargement.invalides
+        assert chargement.parametres.mises_a_jour is False
+    finally:
+        desinstaller("/SUPPRIMERPARAMETRES")
+
+
+@pytest.mark.installateur
+@pytestmark_ci
+def test_option_mises_a_jour_decochee_garde_les_autres_parametres():
+    import dataclasses
+
+    from say4win.parametres import Parametres, ecrire
+
+    ecrire(dataclasses.replace(Parametres(), debit="+25%"), PARAMETRES / "parametres.json")
+    installer("")
+    try:
+        parametres = lire_parametres().parametres
+        assert parametres.mises_a_jour is False
+        assert parametres.debit == "+25%"
+    finally:
+        desinstaller("/SUPPRIMERPARAMETRES")
+
+
+@pytest.mark.installateur
+@pytestmark_ci
+def test_option_mises_a_jour_cochee_ne_touche_pas_aux_parametres():
+    import shutil
+
+    shutil.rmtree(PARAMETRES, ignore_errors=True)
+    installer("majauto")
+    try:
+        assert not (PARAMETRES / "parametres.json").exists()
+    finally:
+        desinstaller("/SUPPRIMERPARAMETRES")
+
+
+@pytest.mark.installateur
+@pytestmark_ci
+def test_mise_a_jour_silencieuse_ne_reecrit_pas_le_choix_du_menu():
+    import dataclasses
+
+    from say4win import mises_a_jour
+    from say4win.parametres import Parametres, ecrire
+
+    installer("")  # option décochée à l'installation
+    # Recherche réactivée ensuite depuis le menu.
+    ecrire(dataclasses.replace(Parametres(), mises_a_jour=True), PARAMETRES / "parametres.json")
+    commande = [c for c in mises_a_jour.commande_installation(SETUP, 0) if c != "/RELANCER"]
+    subprocess.run(commande, check=True, timeout=300)
+    try:
+        assert lire_parametres().parametres.mises_a_jour is True
+    finally:
+        desinstaller("/SUPPRIMERPARAMETRES")
+
+
+# Signature dans la CI (CONCEPTION.md 6.3)
+
+FLUX = (RACINE / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+
+
+def etape(nom: str) -> str:
+    """Texte d'une étape du flux, de son `- name:` au suivant."""
+    debut = FLUX.index(f"- name: {nom}")
+    suite = FLUX.find("\n      - ", debut + 1)
+    return FLUX[debut : suite if suite != -1 else len(FLUX)]
+
+
+def test_signature_seulement_sur_etiquette_et_si_configuree():
+    activation = etape("Signature active ?")
+    assert "startsWith(github.ref, 'refs/tags/v')" in activation
+    assert "vars.SIGNPATH_ORGANIZATION_ID != ''" in activation
+    for nom in ("Signature de say4win.exe", "Signature de l'installateur"):
+        texte = etape(nom)
+        assert "steps.signature.outputs.active == 'true'" in texte
+        assert "signpath/github-action-submit-signing-request@v3" in texte
+        assert "secrets.SIGNPATH_API_TOKEN" in texte
+        assert "wait-for-completion-timeout-in-seconds: 3600" in texte  # approbation
+
+
+def test_ordre_des_etapes_de_signature():
+    ordre = [
+        "Tests de l'application construite",
+        "Signature de say4win.exe",
+        "Exe signé dans dist",
+        "Installateur (Inno Setup)",
+        "Signature de l'installateur",
+        "Installateur signé et empreinte",
+        "Tests de l'installateur",
+        "Release",
+    ]
+    positions = [FLUX.index(f"- name: {nom}") for nom in ordre]
+    assert positions == sorted(positions)
+    assert "installer/installateur.py --empreinte" in etape("Installateur signé et empreinte")
+
+
+@pytest.mark.parametrize("nom", ["application", "installateur"])
+def test_configurations_d_artefacts_signpath(nom):
+    import xml.etree.ElementTree as ET
+
+    chemin = RACINE / "installer" / "signpath" / f"{nom}.xml"
+    racine = ET.parse(chemin).getroot()
+    assert racine.tag == "{http://signpath.io/artifact-configuration/v1}artifact-configuration"
+    texte = chemin.read_text(encoding="utf-8")
+    assert 'product-name="say4win"' in texte and 'product-version="${version}"' in texte
+    assert f"artifact-configuration-slug: {nom}" in FLUX
+
+
+def test_empreinte_recalculee(tmp_path, monkeypatch):
+    setup = tmp_path / "dist" / f"say4win-{__version__}-setup.exe"
+    setup.parent.mkdir()
+    setup.write_bytes(b"signe")
+    monkeypatch.setattr(installateur.outils, "RACINE", tmp_path)
+    assert installateur.principal(["--empreinte"]) == setup
+    assert setup.with_name(setup.name + ".sha256").exists()

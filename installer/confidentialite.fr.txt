@@ -1,0 +1,13 @@
+﻿say4win et votre vie privée
+
+say4win n'a ni compte, ni télémesure, ni publicité. Il se connecte à deux services en ligne :
+
+1. Synthèse vocale (Microsoft)
+Quand vous demandez une lecture, le texte est envoyé au service de synthèse vocale en ligne de Microsoft Edge, qui renvoie le son. Microsoft reçoit le texte, votre adresse IP et la voix choisie. Rien n'est envoyé sans demande de lecture. N'utilisez pas say4win sur un texte que vous n'avez pas le droit de partager.
+
+2. Recherche des mises à jour (GitHub)
+Au lancement puis une fois par jour, say4win demande à GitHub (api.github.com) la dernière version publiée. GitHub reçoit votre adresse IP et la version de say4win. Vous pouvez désactiver cette recherche à la page suivante (option « Rechercher les mises à jour automatiquement ») ou plus tard dans le menu de l'icône, « Mises à jour ». Une mise à jour n'est installée que sur votre clic.
+
+Les journaux de say4win ne contiennent jamais le texte lu.
+
+Politique complète : PRIVACY.md, https://github.com/BechirZalila/say4win/blob/main/PRIVACY.md

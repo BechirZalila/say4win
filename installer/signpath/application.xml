@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Configuration d'artefact SignPath « application » : say4win.exe seul, dans le zip
+     produit par actions/upload-artifact. Le nom et la version du produit sont imposés
+     (conditions de SignPath Foundation) ; `version` est passé par la CI. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set product-name="say4win" product-version="${version}">
+      <include path="say4win.exe" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>

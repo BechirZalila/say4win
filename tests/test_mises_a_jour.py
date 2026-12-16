@@ -198,7 +198,9 @@ def test_commande_d_installation():
         "/SILENT",
         "/SUPPRESSMSGBOXES",
         "/NORESTART",
-        "/MERGETASKS=!demarrage",
+        # « Rechercher les mises à jour » gardée cochée : la mise à jour ne réécrit pas un
+        # choix fait depuis le menu.
+        "/MERGETASKS=!demarrage,majauto",
         "/RELANCER",
         "/ATTENDRE=1234",
     ):

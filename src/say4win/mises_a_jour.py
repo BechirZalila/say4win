@@ -162,9 +162,11 @@ def commande_installation(chemin: Path, pid: int) -> list[str]:
         "/SILENT",
         "/SUPPRESSMSGBOXES",
         "/NORESTART",
-        # Garde les tâches de l'installation précédente, sauf « Lancer au démarrage » que
-        # l'utilisateur a pu changer depuis le menu (la valeur Run reste telle quelle).
-        "/MERGETASKS=!demarrage",
+        # Garde les tâches de l'installation précédente, sauf « Lancer au démarrage » et
+        # « Rechercher les mises à jour », que l'utilisateur a pu changer depuis le menu :
+        # la première décochée n'écrit pas la valeur Run, la seconde cochée ne modifie pas
+        # les paramètres.
+        "/MERGETASKS=!demarrage,majauto",
         "/RELANCER",
         f"/ATTENDRE={pid}",
     ]

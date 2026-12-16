@@ -334,8 +334,12 @@ say4win/
 
 - Installation par utilisateur dans `%LOCALAPPDATA%\Programs\say4win`, sans droits
   administrateur.
-- Pages de l'assistant : licence, dossier, options (« lancer au démarrage », « créer un
-  raccourci dans le menu Démarrer »), lancement à la fin.
+- Pages de l'assistant : licence, confidentialité (texte envoyé à Microsoft, recherche
+  des mises à jour sur GitHub, voir `PRIVACY.md`), dossier, options (« lancer au
+  démarrage », « créer un raccourci dans le menu Démarrer », « rechercher les mises à jour
+  automatiquement »), lancement à la fin. L'option des mises à jour décochée écrit
+  `"mises_a_jour": false` dans les paramètres ; une mise à jour silencieuse la garde cochée
+  pour ne pas défaire un choix fait depuis le menu.
 - Désinstallation propre : programme, clé Run, et en option les paramètres.
 - Construction automatique par GitHub Actions et publication dans les *Releases*.
 
@@ -343,10 +347,23 @@ say4win/
 
 Un exécutable non signé déclenche l'avertissement SmartScreen chez les autres
 utilisateurs. La version 0.1.0 est publiée non signée, avec une note dans le README. La
-signature vient juste après (étape 10 de PLAN.md) : SignPath Foundation signe gratuitement
+signature est préparée à l'étape 10 de PLAN.md : SignPath Foundation signe gratuitement
 les projets libres, depuis GitHub Actions ; l'auteur dépose lui-même la demande, qui
-suppose un projet déjà publié. Le certificat est celui de la fondation, la réputation
-SmartScreen s'acquiert ensuite au fil des téléchargements.
+suppose un projet déjà publié et une réputation (usage constaté). Le certificat est celui
+de la fondation, la réputation SmartScreen s'acquiert ensuite au fil des téléchargements.
+
+- Seules les publications (étiquette `vX.Y.Z`) sont signées : `say4win.exe` d'abord, puis
+  l'installateur construit avec l'exe signé ; chaque signature attend l'approbation
+  manuelle de l'auteur dans SignPath (exigence de la fondation), la CI patiente jusqu'à
+  une heure. Les poussées sur `main` restent non signées.
+- Les étapes de signature restent inactives tant que les réglages SignPath (variables et
+  secret du dépôt) ne sont pas définis : la publication non signée continue de marcher.
+- Exigences de la fondation reprises dans le dépôt : section « Code signing policy » du
+  README (rôles, mention de SignPath), `PRIVACY.md`, confidentialité montrée à
+  l'installation avec moyen de désactiver la recherche des mises à jour, nom et version
+  du produit identiques sur l'exe et l'installateur.
+- Les bibliothèques tierces (DLL de Python, etc.) restent non signées, ce que les
+  conditions autorisent.
 
 ### 6.4 Mises à jour
 
@@ -419,4 +436,5 @@ SmartScreen s'acquiert ensuite au fil des téléchargements.
 | Panneau de lecture | Ajouté avant l'empaquetage : pause et arrêt, bas au centre puis position mémorisée, fermeture automatique, désactivable (16 décembre 2026, section 4.6 bis) |
 | Interface | Bilingue français et anglais ; README en anglais (`README.md`) et en français (`README.fr.md`) |
 | Windows | Windows 11 uniquement |
+| Signature, confidentialité à l'installation | Page de confidentialité et option « rechercher les mises à jour » dans l'assistant ; signature seulement sur étiquette, exe puis installateur ; demande SignPath préparée mais déposée plus tard, quand le projet aura de l'usage (décisions de l'utilisateur, 16 décembre 2026, section 6.3) |
 | Mises à jour et signature | Ajoutées à la demande de l'utilisateur (16 décembre 2026) : mises à jour avant la première publication, pour que les utilisateurs de 0.1.0 les reçoivent ; installation au clic après notification, désactivable. Signature par SignPath Foundation juste après 0.1.0 (section 6.3). |

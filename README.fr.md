@@ -16,13 +16,16 @@ tunisien par défaut). Un nouvel appui arrête la lecture.
    [dernière version](https://github.com/BechirZalila/say4win/releases/latest).
 2. Le lancer. L'installation se fait pour votre seul compte, dans
    `%LOCALAPPDATA%\Programs\say4win`, sans droits administrateur. L'assistant suit la
-   langue de Windows (français ou anglais) et propose deux options : lancer say4win au
-   démarrage de Windows, et un raccourci dans le menu Démarrer.
+   langue de Windows (français ou anglais), affiche la
+   [politique de confidentialité](PRIVACY.md) et propose trois options : lancer say4win au
+   démarrage de Windows, un raccourci dans le menu Démarrer, et la recherche automatique
+   des mises à jour.
 
 L'installateur et le programme **ne sont pas encore signés** : Windows SmartScreen peut
 afficher « Windows a protégé votre ordinateur ». Cliquer sur **Informations
 complémentaires**, puis **Exécuter quand même**. Certains antivirus peuvent aussi demander
-une confirmation. La signature est prévue pour une prochaine version.
+une confirmation. La signature est prévue pour une prochaine version (voir
+[Politique de signature](#politique-de-signature-code-signing-policy)).
 
 Configuration requise : Windows 11 (64 bits) et une connexion à Internet.
 
@@ -80,6 +83,8 @@ sont supprimés ; une question propose de supprimer aussi vos paramètres.
 
 ## Confidentialité
 
+Tous les détails dans la [politique de confidentialité](PRIVACY.md).
+
 - say4win utilise le service de synthèse vocale en ligne de la fonction « Lecture à voix
   haute » de Microsoft Edge, par la bibliothèque
   [`edge-tts`](https://github.com/rany2/edge-tts). **Le texte à lire est envoyé à
@@ -104,6 +109,28 @@ sont supprimés ; une question propose de supprimer aussi vos paramètres.
 - La détection de langue est plus sûre sur des phrases entières ; un fragment court dont la
   langue est incertaine garde celle de la phrase précédente.
 - Windows 11 uniquement. Non signé (voir Installation).
+
+## Politique de signature (Code signing policy)
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+(Signature gratuite fournie par SignPath.io, certificat de la SignPath Foundation.)
+
+État : la demande auprès de SignPath Foundation est en préparation. Tant qu'elle n'est pas
+acceptée, les versions publiées (dont 0.1.0) ne sont pas signées. Ensuite, `say4win.exe`
+et l'installateur de chaque version sont signés.
+
+- Auteurs et relecteurs : [membres du dépôt](https://github.com/BechirZalila/say4win/graphs/contributors),
+  aujourd'hui [Bechir Zalila](https://github.com/BechirZalila). Les contributions
+  extérieures sont relues avant d'être intégrées.
+- Approbateur : [Bechir Zalila](https://github.com/BechirZalila), propriétaire du dépôt,
+  qui approuve à la main chaque demande de signature.
+- Seuls les binaires construits à partir de ce dépôt par GitHub Actions, sur des machines
+  hébergées par GitHub, sont signés. Les bibliothèques tierces livrées avec say4win
+  (Python et ses paquets) ne sont pas signées par ce projet.
+- Confidentialité : voir la [politique de confidentialité](PRIVACY.md). say4win envoie le
+  texte à lire au service de synthèse vocale de Microsoft, et interroge GitHub pour les
+  mises à jour, sauf si vous le désactivez.
 
 ## Développement
 

@@ -1,6 +1,7 @@
 """Compile l'installateur Inno Setup à partir de dist/say4win (job `construction` de la CI).
 
-    python installer/installateur.py      # après installer/construire.py
+    python installer/installateur.py              # après installer/construire.py
+    python installer/installateur.py --empreinte  # après signature : nouveau .sha256
 
 Produit dist/say4win-<version>-setup.exe. Inno Setup 6 est préinstallé sur l'image
 windows-latest de GitHub Actions ; il n'est pas installé sur le poste (voir CLAUDE.md).
@@ -69,5 +70,13 @@ def compiler() -> Path:
     return installateur
 
 
+def principal(arguments: list[str]) -> Path:
+    if "--empreinte" in arguments:
+        installateur = outils.RACINE / "dist" / f"say4win-{__version__}-setup.exe"
+        ecrire_empreinte(installateur)
+        return installateur
+    return compiler()
+
+
 if __name__ == "__main__":
-    print(compiler())
+    print(principal(sys.argv[1:]))
