@@ -7,6 +7,7 @@ import dataclasses
 import logging
 import sys
 import threading
+import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -321,6 +322,7 @@ class Controleur:
             target=fonction, name="mises-a-jour", daemon=True
         ).start()
         self.panneau = None
+        self._appui: float | None = None
         self.statut = "pret"
         self.voix_connues: Sequence[Voix] = ()
         self.afficher: Callable[[menu.Etat], None] = lambda _etat: None
@@ -348,6 +350,8 @@ class Controleur:
 
     def sur_etat(self, etat: str) -> None:
         """État de la bascule : statut de l'icône, panneau et pause."""
+        if etat == "attente":
+            self._appui = time.monotonic()
         if etat in ("attente", "lecture"):
             if etat == "attente" and self.sortie is not None:
                 self.sortie.reprendre()  # une nouvelle lecture ne commence pas en pause
@@ -361,7 +365,11 @@ class Controleur:
         self.rafraichir()
 
     def son_commence(self) -> None:
-        """Premier son d'un segment (fil audio) : le panneau passe à l'animation de lecture."""
+        """Premier son d'un segment (fil audio) : le panneau passe à l'animation de lecture.
+        Le délai depuis l'appui est journalisé (critère d'acceptation 1)."""
+        appui, self._appui = self._appui, None
+        if appui is not None:
+            journal.info("Premier son %d ms après l'appui", (time.monotonic() - appui) * 1000)
         if self.panneau is not None:
             self.panneau.jouer()
 

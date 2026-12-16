@@ -8,10 +8,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Aucune |
-| Statut de l'étape | Étape 8 terminée, en attente du feu vert pour l'étape 9 |
+| Étape en cours | Étape 9 : recette et première publication |
+| Statut de l'étape | En cours : README complétés, version 0.1.0 ; recette à faire |
 | Dernière étape terminée | Étape 8 : mises à jour |
-| Prochaine action | Demander le feu vert pour l'étape 9 (recette et première publication) |
+| Prochaine action | Recette des critères sur l'installateur 0.1.0 de la CI |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -227,7 +227,7 @@ Statut : **Validée**
 
 ### Étape 8 : mises à jour
 
-Statut : **Terminée, en attente du feu vert**
+Statut : **Validée**
 
 - [x] Module `mises_a_jour` : version publiée (API GitHub), comparaison avec
       `__version__`, téléchargement, contrôle SHA-256, lancement de l'installateur
@@ -245,11 +245,11 @@ Statut : **Terminée, en attente du feu vert**
 
 ### Étape 9 : recette et première publication
 
-Statut : À faire
+Statut : **En cours**
 
 - [ ] Critères d'acceptation de la section 8 de la conception, un par un, devant
       l'utilisateur.
-- [ ] README complétés (installation, usage, limites, confidentialité).
+- [x] README complétés (installation, usage, limites, confidentialité).
 - [ ] Étiquette `v0.1.0` et *Release* publique, **après accord explicite de l'utilisateur**.
 
 ### Étape 10 : signature

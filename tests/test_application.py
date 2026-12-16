@@ -1,5 +1,7 @@
 import asyncio
 import concurrent.futures
+import logging
+import re
 import threading
 import uuid
 from pathlib import Path
@@ -836,3 +838,15 @@ def test_messages_des_mises_a_jour():
     ]:
         texte = message(code, OSError("x"), **valeurs)
         assert texte != code and "{" not in texte
+
+
+def test_delai_du_premier_son_journalise_une_fois_par_appui(controleur, caplog):
+    # Critère d'acceptation 1 (moins d'une seconde et demie) : mesuré dans le journal.
+    with caplog.at_level(logging.INFO, logger="say4win.application"):
+        controleur.son_commence()  # sans appui (menu) : pas de mesure
+        controleur.sur_etat("attente")
+        controleur.son_commence()
+        controleur.son_commence()  # segment suivant : pas de nouvelle mesure
+    mesures = [r.getMessage() for r in caplog.records if "Premier son" in r.getMessage()]
+    assert len(mesures) == 1
+    assert re.fullmatch(r"Premier son \d+ ms après l'appui", mesures[0])

@@ -5,31 +5,125 @@
 Lecture à voix haute du texte sélectionné sous Windows 11 par un raccourci global, à la
 manière de la fonction « Énoncer la sélection » de macOS (Option+Échap).
 
-On sélectionne un texte dans n'importe quelle application, on appuie sur
-**Alt+Échap**, et say4win le lit. La langue est détectée phrase par phrase et la voix
-change automatiquement quand le texte passe d'une langue à l'autre (français, anglais et
-arabe tunisien par défaut). Un nouvel appui arrête la lecture.
+On sélectionne un texte dans n'importe quelle application, on appuie sur **Alt+Échap**, et
+say4win le lit. La langue est détectée phrase par phrase et la voix change
+automatiquement quand le texte passe d'une langue à l'autre (français, anglais et arabe
+tunisien par défaut). Un nouvel appui arrête la lecture.
 
-> **État : phase de conception.** Aucune version publiée. La conception de la version 1
-> est décrite dans [CONCEPTION.md](CONCEPTION.md).
+## Installation
+
+1. Télécharger `say4win-X.Y.Z-setup.exe` depuis la
+   [dernière version](https://github.com/BechirZalila/say4win/releases/latest).
+2. Le lancer. L'installation se fait pour votre seul compte, dans
+   `%LOCALAPPDATA%\Programs\say4win`, sans droits administrateur. L'assistant suit la
+   langue de Windows (français ou anglais) et propose deux options : lancer say4win au
+   démarrage de Windows, et un raccourci dans le menu Démarrer.
+
+L'installateur et le programme **ne sont pas encore signés** : Windows SmartScreen peut
+afficher « Windows a protégé votre ordinateur ». Cliquer sur **Informations
+complémentaires**, puis **Exécuter quand même**. Certains antivirus peuvent aussi demander
+une confirmation. La signature est prévue pour une prochaine version.
+
+Configuration requise : Windows 11 (64 bits) et une connexion à Internet.
+
+## Utilisation
+
+- Sélectionner un texte, appuyer sur **Alt+Échap** : say4win le lit. Un nouvel appui
+  l'arrête.
+- Pendant la lecture, un petit panneau apparaît en bas de l'écran, avec les boutons
+  **Pause** et **Arrêt**. Il ne prend jamais le focus à votre application ; on le déplace
+  en le faisant glisser, et sa position est mémorisée.
+- Le menu de l'icône de la zone de notification donne accès :
+  - à la ligne d'état (prêt, lecture, erreur) et au raccourci courant ;
+  - à **Lire le presse-papiers** et **Arrêter la lecture** ;
+  - aux **Voix** : une voix par langue active ;
+  - aux **Langues actives** : les langues parmi lesquelles choisit la détection (12 au
+    choix) ;
+  - au **Débit** ;
+  - à **Afficher le panneau de lecture** et **Lancer au démarrage de Windows** ;
+  - aux **Mises à jour** (voir plus bas) ;
+  - au fichier de paramètres, au dossier des journaux, à « À propos » et à « Quitter ».
+
+### Paramètres
+
+Les paramètres sont dans `%APPDATA%\say4win\parametres.json`, relu dès qu'il est
+enregistré (menu, **Ouvrir le fichier de paramètres**). Une valeur invalide est remplacée
+par sa valeur par défaut, avec une notification.
+
+| Champ | Défaut | Rôle |
+|---|---|---|
+| `raccourci` | `"alt+esc"` | Raccourci : modificateurs `ctrl`, `alt`, `shift`, `win` et une touche (`a`-`z`, `0`-`9`, `f1`-`f24`, `space`, `esc`, `enter`, `tab`, `insert`, `delete`, `home`, `end`, `pageup`, `pagedown`, `pause`), par exemple `"ctrl+alt+r"` |
+| `langues` | `["fr", "en", "ar"]` | Langues actives (codes ISO 639-1) |
+| `voix` | Denise, Aria, Reem | Voix par langue, par exemple `"en": "en-GB-SoniaNeural"` |
+| `debit` | `"+0%"` | Débit, de `"-50%"` à `"+100%"` |
+| `demarrage_auto` | `true` | Lancement au démarrage de Windows |
+| `interface` | `"auto"` | Langue de l'interface : `auto` (langue de Windows), `fr` ou `en` |
+| `panneau` | `true` | Affichage du panneau de lecture |
+| `panneau_position` | `null` | Position du panneau, enregistrée quand on le déplace |
+| `mises_a_jour` | `true` | Recherche automatique des mises à jour |
+
+### Mises à jour
+
+say4win consulte les versions publiées de ce dépôt sur GitHub 30 secondes après son
+lancement, puis une fois par jour. Quand une nouvelle version sort, une notification
+apparaît et le menu propose **Installer la version X**. Un clic télécharge
+l'installateur, vérifie son empreinte SHA-256, ferme say4win, installe la nouvelle version
+et la relance. Rien n'est installé sans ce clic. La recherche automatique se désactive
+dans **Mises à jour**, **Rechercher automatiquement** ; **Rechercher maintenant** reste
+disponible.
+
+### Désinstallation
+
+Paramètres de Windows, **Applications**, **Applications installées**, say4win,
+**Désinstaller**. Le programme, son raccourci, son lancement au démarrage et ses journaux
+sont supprimés ; une question propose de supprimer aussi vos paramètres.
 
 ## Confidentialité
 
-say4win utilise le service de synthèse vocale en ligne de la fonction « Lecture à voix
-haute » de Microsoft Edge, par la bibliothèque [`edge-tts`](https://github.com/rany2/edge-tts).
-**Le texte à lire est envoyé à Microsoft.** Ce service n'est pas une API publique
-documentée et peut changer ou cesser de fonctionner sans préavis. Ne pas utiliser say4win
-sur un texte que vous n'avez pas le droit de partager.
+- say4win utilise le service de synthèse vocale en ligne de la fonction « Lecture à voix
+  haute » de Microsoft Edge, par la bibliothèque
+  [`edge-tts`](https://github.com/rany2/edge-tts). **Le texte à lire est envoyé à
+  Microsoft.** Ne pas utiliser say4win sur un texte que vous n'avez pas le droit de
+  partager.
+- La recherche des mises à jour contacte `api.github.com`, qui voit votre adresse IP. Elle
+  peut être désactivée (voir plus haut).
+- Le texte lu n'est jamais écrit dans les journaux (`%LOCALAPPDATA%\say4win\logs`) : seuls
+  sa longueur, les langues détectées et des durées y figurent.
+- La sélection est capturée par le presse-papiers, dont le contenu précédent est restauré
+  aussitôt. Si l'historique du presse-papiers de Windows (Win+V) est activé, le texte lu
+  peut y apparaître.
 
-## Fonctions prévues (version 1)
+## Limites
 
-- Raccourci global (Alt+Échap par défaut, modifiable), nouvel appui pour arrêter.
-- Détection automatique de la langue et changement de voix dans un texte multilingue.
-- Choix des langues et d'une voix par langue.
-- Icône dans la zone de notification : voix, langues, débit, lancement au démarrage.
-- Interface en français et en anglais.
-- Installation par utilisateur, sans droits administrateur.
+- **En ligne uniquement.** Sans réseau, say4win affiche une notification et ne lit rien.
+  Le service de Microsoft n'est pas une API publique documentée : il peut changer ou
+  cesser de fonctionner sans préavis.
+- La sélection est copiée par Ctrl+C (Ctrl+Maj+C dans les terminaux). Les applications qui
+  empêchent la copie, ou l'absence de sélection, donnent « Aucun texte sélectionné » ;
+  **Lire le presse-papiers** est alors une alternative.
+- La détection de langue est plus sûre sur des phrases entières ; un fragment court dont la
+  langue est incertaine garde celle de la phrase précédente.
+- Windows 11 uniquement. Non signé (voir Installation).
+
+## Développement
+
+Python 3.12 est nécessaire.
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m pytest          # sans réseau ni carte son
+.venv\Scripts\python -m say4win         # lancement depuis les sources
+.venv\Scripts\python -m say4win --diagnostic
+```
+
+Le programme empaqueté (PyInstaller, mode dossier) et l'installateur (Inno Setup) sont
+construits seulement par GitHub Actions, voir `.github/workflows/tests.yml` et
+`installer/`. La conception est décrite dans [CONCEPTION.md](CONCEPTION.md) et
+l'avancement dans [PLAN.md](PLAN.md).
 
 ## Licence
 
-[MIT](LICENSE). Les bibliothèques tierces gardent leurs propres licences.
+[MIT](LICENSE). Les composants tiers gardent leurs propres licences, listées dans le
+dossier `licenses` de l'installation. `edge-tts` et `pystray` (LGPL-3.0) sont livrés sous
+forme de fichiers Python dans `_internal`, donc remplaçables.

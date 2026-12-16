@@ -263,7 +263,8 @@ pas être mise en pause.
   "demarrage_auto": true,
   "interface": "auto",
   "panneau": true,
-  "panneau_position": null
+  "panneau_position": null,
+  "mises_a_jour": true
 }
 ```
 
