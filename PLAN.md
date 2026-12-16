@@ -8,10 +8,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Étape 1 : synthèse et lecture |
-| Statut de l'étape | Terminée, **en attente du feu vert** pour l'étape 2 (et de la confirmation d'écoute) |
-| Dernière étape terminée | Étape 1 |
-| Prochaine action | Étape 2 : `hotkey.py`, analyse des raccourcis et ses tests |
+| Étape en cours | Aucune |
+| Statut de l'étape | Étape 2 terminée, en attente du feu vert pour l'étape 3 |
+| Dernière étape terminée | Étape 2 : raccourci et capture de la sélection |
+| Prochaine action | Demander le feu vert pour l'étape 3 (multilingue) |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -80,7 +80,7 @@ au vert.
 
 ### Étape 1 : synthèse et lecture (prototype, partie A)
 
-Statut : **Terminée, en attente du feu vert**
+Statut : **Validée**
 
 - [x] `synthese.py` : synthèse d'un segment avec `edge-tts`, deux nouvelles tentatives en
       cas d'échec réseau, erreur claire ensuite.
@@ -91,26 +91,26 @@ Statut : **Terminée, en attente du feu vert**
 - Tests : nouvelles tentatives et erreur (doublure d'`edge-tts`) ; annulation pendant la
   synthèse et pendant la lecture (doublure de sortie audio) ; un test `reseau` qui
   synthétise une phrase courte et vérifie un MP3 non vide.
-- [ ] Contrôle manuel : écouter `--dire` en français (phrase jouée, **à confirmer par
-      l'utilisateur**).
+- [x] Contrôle manuel : écouter `--dire` en français (écoute confirmée par l'utilisateur).
 
 ### Étape 2 : raccourci et capture de la sélection (prototype, partie B)
 
-Statut : À faire
+Statut : **Terminée, en attente du feu vert**
 
-- [ ] `hotkey.py` : lecture d'un raccourci textuel (`ctrl+alt+space`), `RegisterHotKey`,
+- [x] `hotkey.py` : lecture d'un raccourci textuel (`alt+esc`), `RegisterHotKey`,
       boucle de messages, détection d'un raccourci déjà pris.
-- [ ] `selection.py` : attente du relâchement des touches, sauvegarde du presse-papiers,
+- [x] `selection.py` : attente du relâchement des touches, sauvegarde du presse-papiers,
       copie simulée (Ctrl+Shift+C dans les terminaux), attente du numéro de séquence,
-      restauration, exclusion de l'historique du presse-papiers.
-- [ ] Instance unique par mutex nommé.
-- [ ] Bascule : un appui lit, un appui pendant la lecture arrête.
-- [ ] `python -m say4win` fonctionne avec une seule voix (fr-FR), sans icône.
+      restauration, exclusion de l'historique du presse-papiers (contenu restauré
+      seulement, limite acceptée, voir CONCEPTION.md 4.2).
+- [x] Instance unique par mutex nommé.
+- [x] Bascule : un appui lit, un appui pendant la lecture arrête.
+- [x] `python -m say4win` fonctionne avec une seule voix (fr-FR), sans icône.
 - Tests : analyse des raccourcis (valides, invalides) ; reconnaissance des fenêtres de
   terminal ; `windows` : sauvegarde et restauration du presse-papiers, absence de sélection
   détectée, deuxième instance refusée ; logique de bascule avec doublures.
-- Contrôle manuel : lecture depuis Edge, le Bloc-notes et Windows Terminal ; presse-papiers
-  intact après lecture.
+- [x] Contrôle manuel : lecture depuis Edge, le Bloc-notes et Windows Terminal ;
+      presse-papiers intact après lecture (confirmé par l'utilisateur).
 
 ### Étape 3 : multilingue
 
@@ -193,6 +193,21 @@ Statut : À faire
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-16** : étape 2 terminée. `hotkey.py` (analyse des raccourcis textuels,
+  `RegisterHotKey` avec `MOD_NOREPEAT`, erreur 1409 traduite en `RaccourciPris`),
+  `selection.py` (capture par le presse-papiers avec sauvegarde et restauration),
+  `application.py` (instance unique par mutex, boucle asyncio de fond, bascule
+  lecture/arrêt), `python -m say4win` lit la sélection avec Denise. Écarts acceptés par
+  l'utilisateur : raccourci par défaut **Alt+Échap** (Ctrl+Alt+Espace déjà pris sur le
+  poste, propriétaire inconnu) ; seul le contenu restauré est exclu de l'historique Win+V,
+  le texte lu peut y apparaître (CONCEPTION.md 4.2 et 10). Deux bogues corrigés, chacun
+  avec un test écrit d'abord : « prêt » affiché avant l'échec d'enregistrement du
+  raccourci (rappel `sur_pret`) ; une erreur du presse-papiers faisait tomber la boucle du
+  raccourci (`Bascule.appui` la capture et la signale). Incident : une application
+  inconnue a tenu le presse-papiers ouvert un moment (OpenClipboard, erreur 5), tests
+  `windows` de capture en échec jusqu'à sa libération. Suite : 66 tests par défaut verts.
+  Contrôle manuel confirmé (Edge, Bloc-notes, Windows Terminal, presse-papiers intact).
 
 - **2026-12-16** : étape 1 terminée. `synthese.py` (`synthetiser` avec deux nouvelles
   tentatives à 0,5 s et 1 s, `max_retries=0` côté edge-tts ; `lire` annulable avec au plus

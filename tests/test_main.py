@@ -24,8 +24,22 @@ def test_version_par_python_m():
     assert resultat.stdout.strip() == f"say4win {__version__}"
 
 
-def test_sans_argument_termine_proprement():
+def test_sans_argument_lance_l_application(monkeypatch):
+    appels = []
+    monkeypatch.setattr(
+        "say4win.__main__.executer", lambda raccourci, voix: appels.append((raccourci, voix)) or 0
+    )
     assert main([]) == 0
+    assert appels == [("alt+esc", "fr-FR-DeniseNeural")]
+
+
+def test_raccourci_et_voix_transmis_a_l_application(monkeypatch):
+    appels = []
+    monkeypatch.setattr(
+        "say4win.__main__.executer", lambda raccourci, voix: appels.append((raccourci, voix)) or 2
+    )
+    assert main(["--raccourci", "ctrl+alt+s", "--voix", "en-US-AriaNeural"]) == 2
+    assert appels == [("ctrl+alt+s", "en-US-AriaNeural")]
 
 
 class FausseLecture:

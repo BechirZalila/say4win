@@ -6,7 +6,7 @@ Lecture à voix haute du texte sélectionné sous Windows 11 par un raccourci gl
 manière de la fonction « Énoncer la sélection » de macOS (Option+Échap).
 
 On sélectionne un texte dans n'importe quelle application, on appuie sur
-**Ctrl+Alt+Espace**, et say4win le lit. La langue est détectée phrase par phrase et la voix
+**Alt+Échap**, et say4win le lit. La langue est détectée phrase par phrase et la voix
 change automatiquement quand le texte passe d'une langue à l'autre (français, anglais et
 arabe tunisien par défaut). Un nouvel appui arrête la lecture.
 
@@ -23,7 +23,7 @@ sur un texte que vous n'avez pas le droit de partager.
 
 ## Fonctions prévues (version 1)
 
-- Raccourci global (Ctrl+Alt+Espace par défaut), nouvel appui pour arrêter.
+- Raccourci global (Alt+Échap par défaut, modifiable), nouvel appui pour arrêter.
 - Détection automatique de la langue et changement de voix dans un texte multilingue.
 - Choix des langues et d'une voix par langue.
 - Icône dans la zone de notification : voix, langues, débit, lancement au démarrage.

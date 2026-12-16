@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project state
 
 say4win is a Windows 11 tray app that reads the selected text aloud on a global shortcut
-(default Ctrl+Alt+Space, press again to stop), like macOS "Speak selection". It detects the
+(default Alt+Esc, press again to stop), like macOS "Speak selection". It detects the
 language sentence by sentence and switches voice between languages, using the online
 Microsoft Edge TTS service through the `edge-tts` library.
 

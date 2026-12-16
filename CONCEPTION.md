@@ -97,9 +97,11 @@ src/say4win/
 - `RegisterHotKey` avec `MOD_NOREPEAT`, sur le fil principal.
 - Si le raccourci est déjà pris par une autre application, notification et icône en état
   d'alerte ; l'utilisateur en choisit un autre dans le fichier de paramètres.
-- Alt+Échap, l'équivalent direct de Option+Échap, est réservé par Windows au changement de
-  fenêtre.
-- Raccourci par défaut : **Ctrl+Alt+Espace**, modifiable dans les paramètres.
+- Raccourci par défaut : **Alt+Échap**, l'équivalent direct de Option+Échap, modifiable dans
+  les paramètres. Windows ne l'enregistre pas comme raccourci global : say4win peut le
+  prendre, et remplace alors la fonction « passer à la fenêtre suivante » d'Alt+Échap tant
+  qu'il tourne. Ctrl+Alt+Espace, d'abord retenu, était déjà pris par une autre application
+  sur le poste de développement.
 
 ### 4.2 Capture de la sélection
 
@@ -115,8 +117,12 @@ Séquence :
 5. Lire le texte Unicode, puis restaurer le contenu sauvegardé.
 6. Sans changement du numéro de séquence : aucune sélection, notification discrète.
 
-Le texte copié est marqué avec le format `ExcludeClipboardContentFromMonitorProcessing` pour
-ne pas encombrer l'historique du presse-papiers (Win+V).
+Le contenu restauré est marqué avec le format `ExcludeClipboardContentFromMonitorProcessing`
+pour ne pas apparaître une deuxième fois dans l'historique du presse-papiers (Win+V).
+
+Limite connue (décision du 16 décembre 2026) : la copie simulée est faite par l'application
+au premier plan, qui ne pose pas ce marqueur. Si l'historique Win+V est activé, le texte lu
+peut donc y apparaître. say4win ne peut pas l'en retirer en version 1.
 
 Limite connue : une application lancée en administrateur ne reçoit pas les touches simulées
 d'une application non élevée. Documentée dans le README, sans contournement en version 1.
@@ -172,7 +178,7 @@ Langue de repli quand rien n'est détecté : la première de la liste.
 ```
 say4win : prêt                      (ou : lecture en cours / erreur)
 ──────────────
-Lire la sélection        Ctrl+Alt+Espace
+Lire la sélection        Alt+Échap
 Arrêter la lecture
 ──────────────
 Voix ▸        Français ▸   ● Denise   ○ Henri   ○ Vivienne (multilingue) …
@@ -200,7 +206,7 @@ langue (une dizaine au plus), en commençant par la région principale.
 ```json
 {
   "version": 1,
-  "raccourci": "ctrl+alt+space",
+  "raccourci": "alt+esc",
   "langues": ["fr", "en", "ar"],
   "voix": {"fr": "fr-FR-DeniseNeural", "en": "en-US-AriaNeural", "ar": "ar-TN-ReemNeural"},
   "debit": "+0%",
@@ -320,7 +326,8 @@ suite, SignPath.io propose une signature gratuite aux projets libres.
 
 | Question | Décision |
 |---|---|
-| Raccourci par défaut | Ctrl+Alt+Espace |
+| Raccourci par défaut | Alt+Échap (décision du 16 décembre 2026, à la place de Ctrl+Alt+Espace, déjà pris sur le poste de développement) |
+| Historique du presse-papiers | Seul le contenu restauré est exclu de Win+V ; le texte lu peut y apparaître (limite acceptée le 16 décembre 2026, section 4.2) |
 | Langues et voix par défaut | fr-FR, en-US et ar-TN, langues et voix modifiables dans les paramètres |
 | Nom | say4win (application et dépôt) |
 | Interface | Bilingue français et anglais ; README en anglais (`README.md`) et en français (`README.fr.md`) |

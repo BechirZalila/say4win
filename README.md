@@ -5,7 +5,7 @@
 Speak the selected text on Windows 11 with a global shortcut, in the spirit of the
 macOS "Speak selection" feature (Option+Esc).
 
-Select some text in any application, press **Ctrl+Alt+Space**, and say4win reads it
+Select some text in any application, press **Alt+Esc**, and say4win reads it
 aloud. The language is detected sentence by sentence and the voice switches automatically
 when the text moves from one language to another (French, English and Tunisian Arabic by
 default). Press the shortcut again to stop.
@@ -23,7 +23,7 @@ to share.
 
 ## Planned features (version 1)
 
-- Global shortcut (default Ctrl+Alt+Space), press again to stop.
+- Global shortcut (default Alt+Esc, configurable), press again to stop.
 - Automatic language detection and voice switching for multilingual text.
 - Choice of languages and of one voice per language.
 - Tray icon with voices, languages, speech rate and "start with Windows".
