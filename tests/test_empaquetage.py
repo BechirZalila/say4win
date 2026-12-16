@@ -6,6 +6,7 @@ dist/say4win, ou celui de la variable SAY4WIN_DIST) ; ils sont exclus par défau
 `pytest -m empaquetage` après la construction.
 """
 
+import importlib.util
 import os
 import subprocess
 import sys
@@ -60,7 +61,7 @@ def test_lingua_version_installee_correspond_a_l_etiquette():
     assert importlib.metadata.version("lingua-language-detector") == outils.LINGUA_VERSION
 
 
-def verifier_licences(dossier: Path) -> None:
+def verifier_licences(dossier: Path, composants=("python", "pyinstaller", "tcl-tk")) -> None:
     sommaire = (dossier / "README.txt").read_text(encoding="utf-8")
     for nom in outils.dependances():
         assert any((dossier / nom).iterdir()), nom
@@ -74,14 +75,18 @@ def verifier_licences(dossier: Path) -> None:
     )
     assert "LESSER GENERAL PUBLIC LICENSE" in textes_edge
     assert "GNU GENERAL PUBLIC LICENSE" in textes_edge
-    for composant in ("python", "pyinstaller", "tcl-tk"):
+    for composant in composants:
         assert any((dossier / composant).iterdir()), composant
 
 
 def test_copier_licences(tmp_path):
     copies = outils.copier_licences(tmp_path / "licenses")
     assert "edge-tts" in copies and "pystray" in copies
-    verifier_licences(tmp_path / "licenses")
+    # PyInstaller n'est installé que pour la construction (extra « build »).
+    composants = ["python", "tcl-tk"]
+    if importlib.util.find_spec("PyInstaller") is not None:
+        composants.append("pyinstaller")
+    verifier_licences(tmp_path / "licenses", composants)
 
 
 # Application construite
