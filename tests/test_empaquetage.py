@@ -1,0 +1,158 @@
+"""Empaquetage (étape 6).
+
+Les tests sans marqueur vérifient les outils de construction. Ceux marqués `empaquetage`
+vérifient l'application construite par `python installer/construire.py` (dossier
+dist/say4win, ou celui de la variable SAY4WIN_DIST) ; ils sont exclus par défaut :
+`pytest -m empaquetage` après la construction.
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+RACINE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RACINE / "installer"))
+import outils  # noqa: E402
+
+from say4win import __version__  # noqa: E402
+
+
+def test_dependances_d_execution_seulement():
+    noms = outils.dependances()
+    for attendu in ("say4win", "edge-tts", "pystray", "lingua-language-detector", "miniaudio"):
+        assert attendu in noms
+    for outil in ("pytest", "ruff", "pyinstaller"):
+        assert outil not in noms
+
+
+@pytest.mark.parametrize(
+    ("version", "attendu"),
+    [("0.1.0.dev0", (0, 1, 0, 0)), ("1.2.3", (1, 2, 3, 0)), ("2.0", (2, 0, 0, 0))],
+)
+def test_version_windows(version, attendu):
+    assert outils.version_windows(version) == attendu
+
+
+def test_icone_toutes_tailles(tmp_path):
+    chemin = outils.ecrire_icone(tmp_path / "say4win.ico")
+    with Image.open(chemin) as icone:
+        assert {t for t, _ in icone.info["sizes"]} == set(outils.TAILLES_ICONE)
+
+
+def test_lingua_compile_avec_les_langues_du_menu():
+    from say4win.menu import LANGUES_PROPOSEES
+
+    assert set(outils.NOMS_LINGUA) == set(LANGUES_PROPOSEES)
+    options = outils.options_lingua(LANGUES_PROPOSEES)
+    assert "python" in options
+    assert {"french", "english", "arabic"} <= set(options)
+    assert len(options) == 3 + len(LANGUES_PROPOSEES)
+
+
+def test_lingua_version_installee_correspond_a_l_etiquette():
+    # La roue réduite est compilée depuis l'étiquette de lingua-rs de cette version.
+    import importlib.metadata
+
+    assert importlib.metadata.version("lingua-language-detector") == outils.LINGUA_VERSION
+
+
+def verifier_licences(dossier: Path) -> None:
+    sommaire = (dossier / "README.txt").read_text(encoding="utf-8")
+    for nom in outils.dependances():
+        assert any((dossier / nom).iterdir()), nom
+        assert nom in sommaire
+    # Textes LGPL et GPL des bibliothèques LGPL.
+    assert "LESSER GENERAL PUBLIC LICENSE" in (dossier / "pystray" / "COPYING.LGPL").read_text(
+        encoding="utf-8"
+    )
+    textes_edge = " ".join(
+        f.read_text(encoding="utf-8", errors="replace") for f in (dossier / "edge-tts").iterdir()
+    )
+    assert "LESSER GENERAL PUBLIC LICENSE" in textes_edge
+    assert "GNU GENERAL PUBLIC LICENSE" in textes_edge
+    for composant in ("python", "pyinstaller", "tcl-tk"):
+        assert any((dossier / composant).iterdir()), composant
+
+
+def test_copier_licences(tmp_path):
+    copies = outils.copier_licences(tmp_path / "licenses")
+    assert "edge-tts" in copies and "pystray" in copies
+    verifier_licences(tmp_path / "licenses")
+
+
+# Application construite
+
+
+DIST = Path(os.environ.get("SAY4WIN_DIST", RACINE / "dist" / "say4win"))
+EXE = DIST / "say4win.exe"
+
+
+def lancer(*arguments: str) -> subprocess.CompletedProcess:
+    if not EXE.exists():
+        pytest.fail(f"{EXE} absent : lancer d'abord python installer/construire.py")
+    return subprocess.run(
+        [str(EXE), *arguments], capture_output=True, text=True, encoding="utf-8", timeout=120
+    )
+
+
+@pytest.mark.empaquetage
+def test_exe_version():
+    resultat = lancer("--version")
+    assert resultat.returncode == 0, resultat.stderr
+    assert resultat.stdout.strip() == f"say4win {__version__}"
+
+
+@pytest.mark.empaquetage
+def test_exe_diagnostic():
+    resultat = lancer("--diagnostic")
+    assert resultat.returncode == 0, resultat.stdout + resultat.stderr
+    assert resultat.stdout.count("ok ") == 6, resultat.stdout
+
+
+@pytest.mark.empaquetage
+def test_exe_nom_affiche_par_windows():
+    import win32api
+
+    def champ(nom):
+        return win32api.GetFileVersionInfo(str(EXE), rf"\StringFileInfo\040904B0\{nom}")
+
+    assert champ("FileDescription") == "say4win"
+    assert champ("ProductName") == "say4win"
+    assert champ("FileVersion") == __version__
+
+
+@pytest.mark.empaquetage
+def test_exe_traductions_embarquees():
+    for langue in ("fr", "en"):
+        assert (DIST / "_internal" / "say4win" / "i18n" / f"{langue}.json").exists()
+
+
+@pytest.mark.empaquetage
+@pytest.mark.parametrize("module", outils.MODULES_REMPLACABLES)
+def test_bibliotheques_lgpl_remplacables(module):
+    # Fichiers source à côté de l'exécutable, pas dans l'archive interne de PyInstaller.
+    assert (DIST / "_internal" / module / "__init__.py").exists()
+
+
+@pytest.mark.empaquetage
+def test_licences_livrees():
+    assert (DIST / "LICENSE").read_text(encoding="utf-8").startswith("MIT License")
+    verifier_licences(DIST / "licenses")
+
+
+def taille_mo(chemin: Path) -> float:
+    return sum(f.stat().st_size for f in chemin.rglob("*") if f.is_file()) / 1e6
+
+
+@pytest.mark.empaquetage
+def test_taille_reduite():
+    # lingua complet : 291 Mo ; limité aux 12 langues du menu : environ 55 Mo.
+    assert taille_mo(DIST / "_internal" / "lingua") < 80
+    assert taille_mo(DIST) < 130
+    for inutile in ("_avif", "_imagingft", "_webp", "_imagingcms"):
+        assert not list((DIST / "_internal" / "PIL").glob(f"{inutile}*.pyd")), inutile
+    assert not (DIST / "_internal" / "_tcl_data" / "tzdata").exists()

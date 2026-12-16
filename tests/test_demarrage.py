@@ -59,3 +59,15 @@ def test_commande_sans_console_en_developpement():
     texte = demarrage.commande()
     assert texte.endswith(" -m say4win")
     assert "pythonw.exe" in texte.lower()
+
+
+def test_commande_de_l_executable_empaquete(monkeypatch):
+    # Empaqueté, la clé Run pointe sur say4win.exe, dont la ressource de version donne le
+    # nom affiché par Windows (« say4win » et non « Python »).
+    import sys
+
+    from say4win.demarrage import commande
+
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", r"C:\Users\x\AppData\Local\Programs\say4win\say4win.exe")
+    assert commande() == r'"C:\Users\x\AppData\Local\Programs\say4win\say4win.exe"'

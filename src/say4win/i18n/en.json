@@ -8,6 +8,7 @@
   "app.raccourci_pris": "the shortcut {raccourci} is already used by another application.",
   "cli.debit": "speech rate of --dire, for example --debit=-10%%",
   "cli.description": "Reads the selected text aloud with a global shortcut.",
+  "cli.diagnostic": "checks the bundled components (no network, no sound) and exits",
   "cli.dire": "read the text, then exit",
   "cli.parametres": "settings file to use",
   "cli.raccourci": "global shortcut for this session, for example alt+esc",

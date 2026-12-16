@@ -105,3 +105,53 @@ def test_l_application_n_ajoute_pas_de_journal_console_en_double(monkeypatch):
     monkeypatch.setattr("say4win.__main__.executer", lambda *args: 0)
     main([])
     assert appels == []
+
+
+# Exécutable fenêtré (bug de l'étape 6) : PyInstaller y met sys.stdout et sys.stderr à None
+# même quand la sortie est redirigée ; `--version` levait une exception, affichée dans une
+# boîte de dialogue qui bloquait le processus.
+SANS_SORTIES = (
+    "import sys; sys.stdout = sys.stderr = None; "
+    "from say4win.__main__ import main; sys.exit(main(sys.argv[1:]))"
+)
+
+
+def test_version_sans_sorties_standard_vers_un_tube():
+    resultat = subprocess.run(
+        [sys.executable, "-c", SANS_SORTIES, "--version"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert resultat.returncode == 0, resultat.stderr
+    assert resultat.stdout.strip() == f"say4win {__version__}"
+
+
+def test_option_invalide_sans_sorties_standard():
+    resultat = subprocess.run(
+        [sys.executable, "-c", SANS_SORTIES, "--inconnue"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert resultat.returncode == 2
+    assert "--inconnue" in resultat.stderr
+
+
+def test_diagnostic_en_processus(capsys):
+    assert main(["--diagnostic"]) == 0
+    lignes = capsys.readouterr().out.splitlines()
+    assert len(lignes) == 6
+    assert all(ligne.startswith("ok") for ligne in lignes), lignes
+
+
+def test_diagnostic_signale_un_echec(monkeypatch):
+    from say4win import diagnostic
+
+    def panne():
+        raise ImportError("module absent")
+
+    monkeypatch.setitem(diagnostic.VERIFICATIONS, "audio", panne)
+    lignes = []
+    assert diagnostic.diagnostiquer(lignes.append) == 1
+    assert any(ligne.startswith("ECHEC  audio") for ligne in lignes)

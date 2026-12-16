@@ -22,3 +22,39 @@ jobs:
           ruff format --check .
       - name: Pytest (suite par défaut, sans réseau)
         run: python -m pytest
+
+  construction:
+    needs: tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Installation
+        run: python -m pip install -e ".[dev,build]"
+      # Roue de lingua limitée aux langues du menu : compilée avec Rust (présent sur
+      # l'image windows-latest) seulement quand la version ou les langues changent.
+      - name: Cache de la roue lingua
+        uses: actions/cache@v4
+        with:
+          path: build/lingua-*/*.whl
+          key: lingua-${{ hashFiles('installer/outils.py', 'src/say4win/menu.py') }}
+      - name: Construction (PyInstaller, mode dossier)
+        run: python installer/construire.py
+      - name: Tests de l'application construite
+        run: python -m pytest -m empaquetage
+      # Roue de lingua réutilisable pour une construction locale (voir installer/construire.py).
+      - name: Artefact (roue lingua)
+        uses: actions/upload-artifact@v4
+        with:
+          name: lingua-roue
+          path: build/lingua-*/*.whl
+          retention-days: 90
+      - name: Artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: say4win-${{ github.sha }}
+          path: dist/say4win
+          retention-days: 14

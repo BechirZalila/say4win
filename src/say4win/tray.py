@@ -19,18 +19,26 @@ COULEURS = {"pret": (47, 111, 222), "lecture": (46, 158, 91), "erreur": (192, 57
 TAILLE = 64
 
 
-def image(statut: str = "pret") -> Image.Image:
-    """Haut-parleur blanc et ondes sur un carré arrondi coloré selon l'état."""
+def image(statut: str = "pret", taille: int = TAILLE) -> Image.Image:
+    """Haut-parleur blanc et ondes sur un carré arrondi coloré selon l'état.
+
+    Le dessin est défini sur une grille de 64 points, mise à l'échelle de `taille`.
+    """
+    k = taille / TAILLE
+
+    def e(*valeurs: float) -> list[float]:
+        return [v * k for v in valeurs]
+
     fond = COULEURS.get(statut, COULEURS["pret"])
-    img = Image.new("RGBA", (TAILLE, TAILLE), (0, 0, 0, 0))
+    img = Image.new("RGBA", (taille, taille), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((2, 2, TAILLE - 3, TAILLE - 3), radius=14, fill=fond)
+    d.rounded_rectangle(e(2, 2, TAILLE - 3, TAILLE - 3), radius=14 * k, fill=fond)
     blanc = (255, 255, 255)
-    d.rectangle((12, 25, 21, 39), fill=blanc)
-    d.polygon([(21, 25), (33, 14), (33, 50), (21, 39)], fill=blanc)
+    d.rectangle(e(12, 25, 21, 39), fill=blanc)
+    d.polygon([tuple(e(x, y)) for x, y in [(21, 25), (33, 14), (33, 50), (21, 39)]], fill=blanc)
     for rayon in (9, 17):
-        boite = (33 - rayon, 32 - rayon, 33 + rayon, 32 + rayon)
-        d.arc(boite, start=-45, end=45, fill=blanc, width=4)
+        boite = e(33 - rayon, 32 - rayon, 33 + rayon, 32 + rayon)
+        d.arc(boite, start=-45, end=45, fill=blanc, width=max(1, round(4 * k)))
     return img
 
 

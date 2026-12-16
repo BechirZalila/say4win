@@ -8,6 +8,7 @@
   "app.raccourci_pris": "le raccourci {raccourci} est déjà utilisé par une autre application.",
   "cli.debit": "débit de --dire, par exemple --debit=-10%%",
   "cli.description": "Lit à voix haute le texte sélectionné avec un raccourci global.",
+  "cli.diagnostic": "vérifie les composants embarqués (sans réseau ni son) puis s'arrête",
   "cli.dire": "lit le texte puis s'arrête",
   "cli.parametres": "fichier de paramètres à utiliser",
   "cli.raccourci": "raccourci global pour cette session, par exemple alt+esc",

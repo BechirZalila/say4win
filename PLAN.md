@@ -8,10 +8,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Aucune |
-| Statut de l'étape | Étape 5 bis terminée, en attente du feu vert pour l'étape 6 |
+| Étape en cours | Étape 6 : empaquetage |
+| Statut de l'étape | En cours : construction validée à 339 Mo, réduction de taille en cours (lingua à 12 langues compilé par la CI) |
 | Dernière étape terminée | Étape 5 bis : panneau de lecture |
-| Prochaine action | Demander le feu vert pour l'étape 6 (empaquetage) |
+| Prochaine action | Récupérer l'artefact de la CI, contrôle manuel de l'exécutable réduit |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -173,7 +173,7 @@ Statut : **Validée**
 
 ### Étape 5 bis : panneau de lecture
 
-Statut : **Terminée, en attente du feu vert** (ajoutée à la demande de l'utilisateur avant l'étape 6)
+Statut : **Validée** (ajoutée à la demande de l'utilisateur avant l'étape 6)
 
 - [x] `lecture.py` : pause et reprise (silence joué, sortie audio gardée ouverte), signal
       du premier son.
@@ -194,7 +194,7 @@ Statut : **Terminée, en attente du feu vert** (ajoutée à la demande de l'util
 
 ### Étape 6 : empaquetage
 
-Statut : À faire
+Statut : **En cours**
 
 - [ ] Spécification PyInstaller en mode dossier, icône de l'application.
 - [ ] Dossier `licenses/` avec les licences des dépendances (LGPL de `edge-tts` et `pystray`).
