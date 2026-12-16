@@ -68,6 +68,7 @@ def test_structure_du_menu():
         "Langues actives",
         "Débit",
         "-",
+        "Afficher le panneau de lecture",
         "Lancer au démarrage de Windows",
         "Ouvrir le fichier de paramètres",
         "Ouvrir le dossier des journaux",
@@ -104,6 +105,7 @@ def test_actions_simples():
     entrees, actions = menu()
     for libelle in [
         "Lire le presse-papiers",
+        "Afficher le panneau de lecture",
         "Lancer au démarrage de Windows",
         "Ouvrir le fichier de paramètres",
         "Ouvrir le dossier des journaux",
@@ -113,6 +115,7 @@ def test_actions_simples():
         entree(entrees, libelle).action()
     assert [nom for nom, *_ in actions.appels] == [
         "lire_presse_papiers",
+        "basculer_panneau",
         "basculer_demarrage",
         "ouvrir_parametres",
         "ouvrir_journaux",
@@ -224,3 +227,9 @@ def test_voix_alternatives_de_la_conception_toujours_proposees():
     entrees, _ = menu(voix_connues=[])
     francais = entree(entrees, "Voix").sous_menu[0].sous_menu
     assert libelles(francais) == ["Denise (fr-FR)", "Henri (fr-FR)"]
+
+
+@pytest.mark.parametrize("actif", [True, False])
+def test_case_du_panneau(actif):
+    entrees, _ = menu(parametres=Parametres(panneau=actif))
+    assert entree(entrees, "Afficher le panneau de lecture").coche is actif

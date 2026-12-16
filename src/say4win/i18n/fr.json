@@ -34,6 +34,7 @@
   "menu.lire_presse_papiers": "Lire le presse-papiers",
   "menu.ouvrir_journaux": "Ouvrir le dossier des journaux",
   "menu.ouvrir_parametres": "Ouvrir le fichier de paramètres",
+  "menu.panneau": "Afficher le panneau de lecture",
   "menu.quitter": "Quitter",
   "menu.statut_erreur": "say4win : erreur ({raccourci})",
   "menu.statut_lecture": "say4win : lecture en cours",

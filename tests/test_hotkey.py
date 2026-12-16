@@ -206,3 +206,55 @@ def test_raccourci_pris_au_demarrage_tolere_puis_change():
         occupant.arreter()
         fil.join(5)
         fil_occupant.join(5)
+
+
+# Alt relâché seul (bug de l'étape 5 bis) : le raccourci avale Échap, l'application au
+# premier plan ne voit qu'Alt enfoncé puis relâché et active sa barre de menu, où le Ctrl+C
+# simulé se perd. Une touche neutre envoyée pendant qu'Alt est tenu l'en empêche.
+
+
+def test_masque_envoye_si_alt_ou_windows_est_tenu():
+    from say4win.hotkey import VK_MASQUE, masquer_modificateurs
+
+    for tenue in (0x12, 0x5B, 0x5C):
+        touches = []
+        masquer_modificateurs(
+            tenue=lambda code, t=tenue: code == t,
+            envoyer=lambda code, relacher, liste=touches: liste.append((code, relacher)),
+        )
+        assert touches == [(VK_MASQUE, False), (VK_MASQUE, True)]
+
+
+def test_pas_de_masque_si_seuls_ctrl_ou_maj_sont_tenus():
+    from say4win.hotkey import masquer_modificateurs
+
+    touches = []
+    masquer_modificateurs(
+        tenue=lambda code: code in (0x10, 0x11),
+        envoyer=lambda code, relacher: touches.append(code),
+    )
+    assert touches == []
+
+
+@pytest.mark.windows
+def test_le_masque_precede_le_rappel():
+    import ctypes
+
+    from say4win.hotkey import WM_HOTKEY
+
+    ordre = []
+    appele = threading.Event()
+
+    def rappel():
+        ordre.append("rappel")
+        appele.set()
+
+    raccourci = Raccourci(RARE, rappel, masquer=lambda: ordre.append("masque"))
+    fil, _ = demarrer(raccourci)
+    try:
+        ctypes.windll.user32.PostThreadMessageW(raccourci._fil, WM_HOTKEY, 1, 0)
+        assert appele.wait(5)
+        assert ordre == ["masque", "rappel"]
+    finally:
+        raccourci.arreter()
+        fil.join(5)

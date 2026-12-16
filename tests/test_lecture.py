@@ -64,3 +64,68 @@ def test_annuler_jouer_coupe_le_son_aussitot():
 
 def test_jouer_un_son_vide_ne_fait_rien():
     asyncio.run(SORTIE_MUETTE.jouer(b""))
+
+
+# Pause et premier son (étape 5 bis)
+
+
+def test_morceaux_en_pause_rend_du_silence_sans_avancer():
+    pause = {"active": False}
+    generateur = morceaux(list(range(1, 7)), lambda: None, lambda: pause["active"])
+    next(generateur)
+    assert generateur.send(2) == [1, 2]
+    pause["active"] = True
+    assert generateur.send(2) == [0, 0]
+    assert generateur.send(3) == [0, 0, 0]
+    pause["active"] = False
+    assert generateur.send(2) == [3, 4]
+
+
+def test_silence_du_meme_type_que_les_echantillons():
+    import array
+
+    generateur = morceaux(array.array("h", [5, 6]), lambda: None, lambda: True)
+    next(generateur)
+    silence = generateur.send(3)
+    assert silence == array.array("h", [0, 0, 0])
+
+
+def test_la_pause_allonge_la_lecture_et_signale_le_son():
+    import miniaudio
+
+    debuts = []
+    sortie = SortieMiniaudio(backends=[miniaudio.Backend.NULL], sur_son=lambda: debuts.append(1))
+
+    async def scenario():
+        tache = asyncio.create_task(sortie.jouer(BONJOUR))
+        await asyncio.sleep(0.3)
+        sortie.pause()
+        assert sortie.en_pause
+        await asyncio.sleep(0.8)
+        sortie.reprendre()
+        await tache
+
+    debut = time.monotonic()
+    asyncio.run(scenario())
+    duree = time.monotonic() - debut
+    assert duree > DUREE_BONJOUR + 0.6
+    assert debuts == [1]
+
+
+def test_annuler_pendant_la_pause_coupe_aussitot():
+    import miniaudio
+
+    sortie = SortieMiniaudio(backends=[miniaudio.Backend.NULL])
+
+    async def scenario():
+        tache = asyncio.create_task(sortie.jouer(BONJOUR))
+        await asyncio.sleep(0.2)
+        sortie.pause()
+        await asyncio.sleep(0.2)
+        debut = time.monotonic()
+        tache.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await tache
+        return time.monotonic() - debut
+
+    assert asyncio.run(scenario()) < 0.2

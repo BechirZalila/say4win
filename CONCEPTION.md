@@ -110,7 +110,11 @@ src/say4win/
 
 Séquence :
 
-1. Attendre le relâchement des touches du raccourci (sinon Ctrl+C devient Ctrl+Alt+C).
+1. Dès la réception du raccourci, si Alt ou Windows est encore tenu, envoyer une touche
+   neutre (`vkE8`, comme AutoHotkey) : sinon l'application au premier plan, qui ne voit
+   qu'un appui sur Alt seul (Échap est avalé par le raccourci), active sa barre de menu et
+   le Ctrl+C simulé s'y perd. Puis attendre le relâchement des touches du raccourci (sinon
+   Ctrl+C devient Ctrl+Alt+C).
 2. Sauvegarder le contenu du presse-papiers (tous les formats simples) et relever
    `GetClipboardSequenceNumber`.
 3. Envoyer la copie par `SendInput` : Ctrl+C, ou Ctrl+Shift+C si la fenêtre au premier plan
@@ -152,6 +156,10 @@ d'une application non élevée. Documentée dans le README, sans contournement e
 - Les phrases consécutives de même langue forment un segment. Un segment dépasse rarement
   quelques centaines de caractères ; au-delà de 2000, il est coupé à une frontière de phrase.
 - Le premier segment est limité à sa première phrase pour réduire l'attente avant le premier son.
+- Les segments suivants grandissent progressivement : au plus deux fois la longueur du
+  précédent, au moins 150 caractères, au plus 2000. La synthèse, environ trois fois plus
+  rapide que la lecture, se termine ainsi avant la fin du segment précédent (sans cette
+  règle, un reste de 1000 caractères laissait une vingtaine de secondes de silence).
 
 Un mot étranger isolé dans une phrase ne fait pas changer de voix. C'est aussi le
 comportement de macOS.
@@ -223,6 +231,24 @@ le menu ajoute la voix par défaut et la voix choisie de chaque langue même si 
 absentes, ainsi que l'« autre voix de la variante » du tableau de la section 4.3 (Henri,
 Guy, Hedi). Denise reste la voix française par défaut (décision du 16 décembre 2026).
 
+### 4.6 bis Panneau de lecture
+
+Ajout du 16 décembre 2026, demandé par l'utilisateur : sur un texte long, le délai avant le
+premier son laissait croire que le raccourci n'avait pas marché, et la lecture ne pouvait
+pas être mise en pause.
+
+- Un petit panneau s'affiche dès l'appui sur le raccourci, au-dessus de toutes les
+  fenêtres, sans prendre le focus (la fenêtre de travail reste active).
+- Il montre une animation d'attente jusqu'au premier son, puis une animation de lecture.
+- Contrôles : Pause/Reprendre et Arrêter. La pause joue du silence sans fermer la sortie
+  audio ; la synthèse anticipée continue pendant la pause.
+- Il apparaît en bas au centre de l'écran la première fois, se déplace à la souris, et sa
+  position est mémorisée dans les paramètres (`panneau_position`).
+- Il se ferme seul une seconde après la fin de la lecture, tout de suite après un arrêt
+  ou si rien n'est sélectionné.
+- Case « Afficher le panneau de lecture » dans le menu (champ `panneau`, vrai par défaut).
+- Réalisé avec `tkinter` (bibliothèque standard), dans son propre fil.
+
 ### 4.7 Paramètres
 
 `%APPDATA%\say4win\parametres.json` :
@@ -235,7 +261,9 @@ Guy, Hedi). Denise reste la voix française par défaut (décision du 16 décemb
   "voix": {"fr": "fr-FR-DeniseNeural", "en": "en-US-AriaNeural", "ar": "ar-TN-ReemNeural"},
   "debit": "+0%",
   "demarrage_auto": true,
-  "interface": "auto"
+  "interface": "auto",
+  "panneau": true,
+  "panneau_position": null
 }
 ```
 
@@ -358,5 +386,8 @@ suite, SignPath.io propose une signature gratuite aux projets libres.
 | Phrases courtes dans un autre alphabet | Gardent leur langue si l'alphabet est propre à une seule langue active (16 décembre 2026, section 4.3) |
 | Langues et voix par défaut | fr-FR, en-US et ar-TN, langues et voix modifiables dans les paramètres |
 | Nom | say4win (application et dépôt) |
+| Segments progressifs | Taille doublée d'un segment à l'autre après la première phrase, pour éviter un long silence sur un texte long (16 décembre 2026, section 4.3) |
+| Touche masque | Touche neutre envoyée tant qu'Alt est tenu, pour que la copie simulée ne se perde pas dans la barre de menu (16 décembre 2026, section 4.2) |
+| Panneau de lecture | Ajouté avant l'empaquetage : pause et arrêt, bas au centre puis position mémorisée, fermeture automatique, désactivable (16 décembre 2026, section 4.6 bis) |
 | Interface | Bilingue français et anglais ; README en anglais (`README.md`) et en français (`README.fr.md`) |
 | Windows | Windows 11 uniquement |

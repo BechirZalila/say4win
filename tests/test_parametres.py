@@ -32,6 +32,8 @@ def test_valeurs_par_defaut_de_la_conception():
         "debit": "+0%",
         "demarrage_auto": True,
         "interface": "auto",
+        "panneau": True,
+        "panneau_position": None,
     }
 
 
@@ -106,6 +108,11 @@ def test_champs_absents_par_defaut_sans_signalement():
         ("debit", 10),
         ("demarrage_auto", "oui"),
         ("interface", "de"),
+        ("panneau", "oui"),
+        ("panneau_position", [1, 2, 3]),
+        ("panneau_position", ["a", 2]),
+        ("panneau_position", [True, 2]),
+        ("panneau_position", [10**6, 0]),
         ("voix", ["fr-FR-DeniseNeural"]),
     ],
 )
@@ -230,3 +237,15 @@ def test_surveillant_ignore_une_ecriture_connue(chemin):
         assert not vu.wait(0.2)
     finally:
         surveillant.arreter()
+
+
+def test_panneau_et_position_aller_retour(chemin):
+    parametres = Parametres(panneau=False, panneau_position=(-1200, 840))
+    ecrire(parametres, chemin)
+    assert json.loads(chemin.read_text(encoding="utf-8"))["panneau_position"] == [-1200, 840]
+    assert charger(chemin).parametres == parametres
+
+
+def test_position_nulle_acceptee():
+    parametres, invalides = valider({"panneau_position": None})
+    assert invalides == [] and parametres.panneau_position is None

@@ -34,6 +34,7 @@
   "menu.lire_presse_papiers": "Read the clipboard",
   "menu.ouvrir_journaux": "Open the log folder",
   "menu.ouvrir_parametres": "Open the settings file",
+  "menu.panneau": "Show the reading panel",
   "menu.quitter": "Quit",
   "menu.statut_erreur": "say4win: error ({raccourci})",
   "menu.statut_lecture": "say4win: reading",

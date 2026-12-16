@@ -9,8 +9,8 @@ section « État courant » et la met à jour avant de s'arrêter.
 | Champ | Valeur |
 |---|---|
 | Étape en cours | Aucune |
-| Statut de l'étape | Étape 5 terminée, en attente du feu vert pour l'étape 6 |
-| Dernière étape terminée | Étape 5 : icône, démarrage, notifications, journaux |
+| Statut de l'étape | Étape 5 bis terminée, en attente du feu vert pour l'étape 6 |
+| Dernière étape terminée | Étape 5 bis : panneau de lecture |
 | Prochaine action | Demander le feu vert pour l'étape 6 (empaquetage) |
 | Points bloquants | Aucun |
 
@@ -151,7 +151,7 @@ Statut : **Validée**
 
 ### Étape 5 : icône, démarrage, notifications, journaux
 
-Statut : **Terminée, en attente du feu vert**
+Statut : **Validée**
 
 - [x] `tray.py` : icône et menu de la section 4.6 de la conception, construit à partir d'un
       modèle de menu indépendant de `pystray`. Le menu ajoute la voix par défaut et la voix
@@ -170,6 +170,27 @@ Statut : **Terminée, en attente du feu vert**
 - [x] Contrôle manuel : menu complet, changement de voix appliqué à la lecture suivante,
       inscription au démarrage visible dans le Gestionnaire des tâches (sous le nom
       « Python » en développement). Redémarrage de session non fait.
+
+### Étape 5 bis : panneau de lecture
+
+Statut : **Terminée, en attente du feu vert** (ajoutée à la demande de l'utilisateur avant l'étape 6)
+
+- [x] `lecture.py` : pause et reprise (silence joué, sortie audio gardée ouverte), signal
+      du premier son.
+- [x] Paramètres `panneau` et `panneau_position`.
+- [x] `panneau.py` : fenêtre `tkinter` sans bordure, au-dessus des autres, sans prendre le
+      focus, déplaçable ; animation d'attente puis de lecture ; Pause/Reprendre, Arrêter ;
+      fermeture automatique.
+- [x] Branchement : affiché dès l'appui sur le raccourci, caché si rien n'est sélectionné,
+      case du menu, position mémorisée.
+- Tests : pause et reprise avec le pilote NULL ; validation des nouveaux champs ; logique
+  d'état et de position du panneau ; enchaînement attente, lecture, pause, fin.
+- Contrôle manuel : texte long (animation d'attente puis lecture), pause et reprise,
+  arrêt depuis le panneau et par le raccourci, déplacement puis position retrouvée,
+  focus conservé par la fenêtre de travail, désactivation par le menu.
+- [x] Correction : long silence après la première phrase d'un texte long (segments
+      progressifs).
+- [x] Correction : « Aucun texte sélectionné » par intermittence (touche masque).
 
 ### Étape 6 : empaquetage
 
@@ -208,6 +229,26 @@ Statut : À faire
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-16** : étape 5 bis terminée (panneau de lecture, demandé par l'utilisateur
+  avant l'empaquetage). `panneau.py` : fenêtre `tkinter` dans son propre fil, montrée et
+  cachée par `SetWindowPos` avec `SWP_NOACTIVATE` et le style `WS_EX_NOACTIVATE` (un
+  simple `deiconify` prenait le focus à la fenêtre de travail, vérifié), animation
+  d'attente puis de lecture, Pause/Reprendre et Arrêter, déplacement mémorisé
+  (`panneau_position`), fermeture une seconde après la fin. Tk est libéré dans son fil
+  (sinon « Tcl_AsyncDelete » arrêtait le processus). `lecture.py` : la pause joue du
+  silence sans fermer la sortie ; l'arrêt rend la main aussitôt (fermeture du périphérique
+  dans un fil à part, l'ancien arrêt prenait parfois un peu plus de 200 ms). La bascule
+  émet `attente`, `lecture`, `fin`, `arret`, `erreur`. Case « Afficher le panneau de
+  lecture » dans le menu. Deux bogues trouvés au contrôle manuel, chacun reproduit
+  d'abord par un test : (1) silence d'une vingtaine de secondes après la première phrase
+  d'un texte de 1117 caractères, le reste formant un seul segment (synthèse mesurée :
+  21 s pour 1100 caractères) ; segments désormais progressifs (×2, minimum 150) ;
+  (2) « Aucun texte sélectionné » par intermittence : Échap avalé par le raccourci, Alt
+  relâché seul activait la barre de menu de la fenêtre et le Ctrl+C simulé s'y perdait
+  (reproduit dans le Bloc-notes) ; touche neutre `vkE8` envoyée dès la réception du
+  raccourci. Suite : 288 tests par défaut verts. Contrôle manuel confirmé par
+  l'utilisateur (six contrôles du panneau et les deux corrections).
 
 - **2026-12-16** : étape 5 terminée. `menu.py` (modèle de menu indépendant de pystray :
   statut, lecture du presse-papiers, arrêt, voix par langue, langues actives, débit,

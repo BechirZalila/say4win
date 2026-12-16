@@ -76,8 +76,9 @@ class BoucleDeFond:
 class Bascule:
     """Un appui lit la sélection ; un appui pendant la lecture l'arrête.
 
-    Appelée depuis le fil du raccourci et depuis celui de l'icône : un verrou les sépare.
-    `sur_etat` reçoit `lecture`, `pret` ou `erreur` à chaque changement.
+    Appelée depuis le fil du raccourci, de l'icône et du panneau : un verrou les sépare.
+    `sur_etat` reçoit `attente` (appui reçu, capture en cours), `lecture`, `fin` (lecture
+    terminée), `arret` (arrêt, ou rien à lire) ou `erreur`.
     """
 
     def __init__(
@@ -105,6 +106,8 @@ class Bascule:
         with self._verrou:
             if self.arreter():
                 return "arret"
+            # Retour immédiat à l'utilisateur (panneau) avant la capture et la synthèse.
+            self.sur_etat("attente")
             try:
                 texte = self.capturer()
             except Exception as erreur:
@@ -112,6 +115,7 @@ class Bascule:
                 # perdu, mais l'application doit continuer à écouter le raccourci.
                 journal.warning("Capture impossible : %r", erreur)
                 self.signaler("presse_papiers_indisponible", erreur)
+                self.sur_etat("arret")
                 return "erreur"
             return self.lancer(texte)
 
@@ -119,14 +123,13 @@ class Bascule:
         """Lit `texte` (en arrêtant la lecture en cours) ; renvoie `vide` ou `lecture`."""
         with self._verrou:
             # L'ancienne lecture est détachée avant d'être annulée : son rappel de fin ne
-            # fera pas repasser l'état à « prêt » avant la nouvelle.
+            # fera pas repasser l'état à « arret » avant la nouvelle.
             ancienne, self._lecture = self._lecture, None
             if ancienne is not None and not ancienne.done():
                 ancienne.cancel()
                 journal.info("Lecture remplacée")
             if not texte or not texte.strip():
-                if ancienne is not None:
-                    self.sur_etat("pret")
+                self.sur_etat("arret")
                 self.signaler("selection_vide", None)
                 return "vide"
             lecture = self.soumettre(self.lire_texte(texte))
@@ -151,7 +154,10 @@ class Bascule:
             self.signaler("echec_lecture", erreur)
         # Une lecture remplacée par une autre ne change pas l'état affiché.
         if lecture is self._lecture:
-            self.sur_etat("erreur" if erreur is not None else "pret")
+            if erreur is not None:
+                self.sur_etat("erreur")
+            else:
+                self.sur_etat("arret" if lecture.cancelled() else "fin")
 
 
 def message(code: str, erreur: BaseException | None = None, **valeurs: object) -> str:
@@ -287,6 +293,7 @@ class Controleur:
         quitter: Callable[[], None],
         raccourci: Callable[[], str],
         raccourci_actif: Callable[[], bool] = lambda: True,
+        sortie=None,
     ):
         self.rechargeur = rechargeur
         self.bascule = bascule
@@ -298,6 +305,8 @@ class Controleur:
         self.quitter = quitter
         self._raccourci = raccourci
         self._raccourci_actif = raccourci_actif
+        self.sortie = sortie
+        self.panneau = None
         self.statut = "pret"
         self.voix_connues: Sequence[Voix] = ()
         self.afficher: Callable[[menu.Etat], None] = lambda _etat: None
@@ -320,9 +329,42 @@ class Controleur:
         except Exception:
             journal.exception("Mise à jour du menu impossible")
 
-    def sur_etat(self, statut: str) -> None:
-        self.statut = statut
+    STATUTS = {"attente": "lecture", "lecture": "lecture", "fin": "pret", "arret": "pret"}
+
+    def sur_etat(self, etat: str) -> None:
+        """État de la bascule : statut de l'icône, panneau et pause."""
+        if etat in ("attente", "lecture"):
+            if etat == "attente" and self.sortie is not None:
+                self.sortie.reprendre()  # une nouvelle lecture ne commence pas en pause
+            if self.panneau is not None and self.rechargeur.parametres.panneau:
+                self.panneau.montrer()
+        elif self.panneau is not None:
+            self.panneau.fermer(1.0 if etat == "fin" else 0.0)
+            if self.sortie is not None:
+                self.sortie.reprendre()
+        self.statut = self.STATUTS.get(etat, etat)
         self.rafraichir()
+
+    def son_commence(self) -> None:
+        """Premier son d'un segment (fil audio) : le panneau passe à l'animation de lecture."""
+        if self.panneau is not None:
+            self.panneau.jouer()
+
+    def basculer_pause(self) -> None:
+        if self.sortie is None or not self.bascule.en_lecture:
+            return
+        if self.sortie.en_pause:
+            self.sortie.reprendre()
+        else:
+            self.sortie.pause()
+        if self.panneau is not None:
+            self.panneau.pause(self.sortie.en_pause)
+
+    def memoriser_position(self, x: int, y: int) -> None:
+        self.rechargeur.modifier(panneau_position=(x, y))
+
+    def basculer_panneau(self) -> None:
+        self.rechargeur.modifier(panneau=not self.rechargeur.parametres.panneau)
 
     def definir_voix_connues(self, voix: Sequence[Voix]) -> None:
         self.voix_connues = voix
@@ -384,12 +426,14 @@ def executer(
     from say4win import __version__, demarrage, journaux, selection
     from say4win.hotkey import Raccourci, RaccourciInvalide
     from say4win.lecture import SortieMiniaudio
+    from say4win.panneau import Panneau, rendre_sensible_au_dpi
     from say4win.parametres import Surveillant, dossier
     from say4win.synthese import lire
     from say4win.tray import Icone
     from say4win.voix import NOM_CACHE, catalogue
 
     journaux.configurer()
+    rendre_sensible_au_dpi()  # avant la création de toute fenêtre (icône, panneau)
     console = sys.stderr is not None  # None sous pythonw (lancement au démarrage)
     icone: Icone | None = None
 
@@ -470,7 +514,19 @@ def executer(
         quitter=lambda: boucle_raccourci.arreter(),
         raccourci=lambda: boucle_raccourci.texte if boucle_raccourci else texte_raccourci,
         raccourci_actif=lambda: boucle_raccourci is not None and boucle_raccourci.actif,
+        sortie=sortie,
     )
+    sortie.sur_son = controleur.son_commence
+    panneau = Panneau(
+        sur_pause=controleur.basculer_pause,
+        sur_arret=controleur.arreter,
+        sur_deplacement=controleur.memoriser_position,
+        position_memorisee=lambda: rechargeur.parametres.panneau_position,
+    )
+    if panneau.demarrer():
+        controleur.panneau = panneau
+    else:
+        journal.warning("Panneau de lecture indisponible")
     bascule.sur_etat = controleur.sur_etat
     rechargeur.sur_changement = controleur.rafraichir
 
@@ -526,6 +582,7 @@ def executer(
         if console:
             win32api.SetConsoleCtrlHandler(sur_ctrl_c, False)
         surveillant.arreter()
+        panneau.detruire()
         icone.arreter()
         fond.fermer()
         instance.liberer()

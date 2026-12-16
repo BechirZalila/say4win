@@ -45,10 +45,14 @@ class Parametres:
     debit: str = "+0%"
     demarrage_auto: bool = True
     interface: str = "auto"
+    panneau: bool = True
+    panneau_position: tuple[int, int] | None = None
 
     def en_json(self) -> dict:
         donnees = {"version": VERSION} | asdict(self)
         donnees["langues"] = list(self.langues)
+        if self.panneau_position is not None:
+            donnees["panneau_position"] = list(self.panneau_position)
         donnees["voix"] = dict(self.voix)
         return donnees
 
@@ -98,6 +102,20 @@ def _debit(valeur: object) -> str | None:
     return f"{pourcentage:+d}%"
 
 
+def _position(valeur: object) -> tuple[int, int] | None | bool:
+    """Deux entiers (coordonnées écran), ou None. Renvoie False si invalide."""
+    if valeur is None:
+        return None
+    if (
+        isinstance(valeur, list)
+        and len(valeur) == 2
+        and all(isinstance(v, int) and not isinstance(v, bool) for v in valeur)
+        and all(abs(v) < 100_000 for v in valeur)
+    ):
+        return (valeur[0], valeur[1])
+    return False
+
+
 def _voix_valide(code: str, nom: object) -> bool:
     # Seule la forme du nom est vérifiée : la liste publiée par le service est incomplète
     # (fr-FR-DeniseNeural fonctionne sans y figurer). Une voix inexistante est signalée à
@@ -120,6 +138,7 @@ def valider(donnees: Mapping[str, object]) -> tuple[Parametres, list[str]]:
         "debit": _debit,
         "demarrage_auto": lambda v: v if isinstance(v, bool) else None,
         "interface": lambda v: v if v in INTERFACES else None,
+        "panneau": lambda v: v if isinstance(v, bool) else None,
     }
     for nom, verifier in simples.items():
         if nom not in donnees:
@@ -129,6 +148,13 @@ def valider(donnees: Mapping[str, object]) -> tuple[Parametres, list[str]]:
             invalides.append(nom)
         else:
             valeurs[nom] = valeur
+
+    if "panneau_position" in donnees:
+        position = _position(donnees["panneau_position"])
+        if position is False:
+            invalides.append("panneau_position")
+        else:
+            valeurs["panneau_position"] = position
 
     langues = valeurs.get("langues", defaut.langues)
     voix_lues = donnees.get("voix", {})

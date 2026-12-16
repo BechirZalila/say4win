@@ -387,18 +387,19 @@ def test_lancer_lit_un_texte_fourni_et_remplace_la_lecture_en_cours(boucle):
     assert lecture.annulee.wait(2)
     assert lecture.commencee.wait(2)
     assert lecture.textes == ["sélection", "presse-papiers"]
-    # L'annulation de la première lecture n'a pas fait repasser l'état à « prêt ».
-    assert etats == ["lecture", "lecture"]
+    # L'annulation de la première lecture n'a pas fait repasser l'état à « arret ».
+    assert etats == ["attente", "lecture", "lecture"]
 
 
-def test_etats_lecture_puis_pret_apres_un_arret(boucle):
+def test_etats_attente_lecture_puis_arret(boucle):
     lecture = LectureControlee()
     etats = Etats()
     bascule = Bascule(lambda: "x", lecture, boucle.soumettre, sur_etat=etats)
     bascule.appui()
     assert lecture.commencee.wait(2)
+    assert etats[:2] == ["attente", "lecture"]
     assert bascule.arreter() is True
-    assert etats.attendre("pret")
+    assert etats.attendre("arret")
     assert bascule.arreter() is False
 
 
@@ -563,7 +564,7 @@ def test_menu_arreter(controleur):
     assert controleur.bascule.appels == [("arreter",)]
 
 
-def test_lancer_un_texte_vide_pendant_une_lecture_revient_a_pret(boucle):
+def test_lancer_un_texte_vide_pendant_une_lecture_revient_a_arret(boucle):
     lecture = LectureControlee()
     etats = Etats()
     bascule = Bascule(lambda: "x", lecture, boucle.soumettre, sur_etat=etats)
@@ -571,4 +572,119 @@ def test_lancer_un_texte_vide_pendant_une_lecture_revient_a_pret(boucle):
     assert lecture.commencee.wait(2)
     assert bascule.lancer("") == "vide"
     assert lecture.annulee.wait(2)
-    assert etats.attendre("pret")
+    assert etats.attendre("arret")
+
+
+def test_fin_normale_de_la_lecture(boucle):
+    etats = Etats()
+
+    async def courte(_texte):
+        await asyncio.sleep(0)
+
+    bascule = Bascule(lambda: "x", courte, boucle.soumettre, sur_etat=etats)
+    bascule.appui()
+    assert etats.attendre("fin")
+    assert etats == ["attente", "lecture", "fin"]
+
+
+def test_selection_vide_passe_par_attente_puis_arret(boucle):
+    etats = Etats()
+    bascule = Bascule(lambda: "", LectureControlee(), boucle.soumettre, sur_etat=etats)
+    assert bascule.appui() == "vide"
+    assert etats == ["attente", "arret"]
+
+
+def test_capture_en_erreur_passe_par_attente_puis_arret(boucle):
+    def bloque():
+        raise OSError("presse-papiers tenu")
+
+    etats = Etats()
+    bascule = Bascule(bloque, LectureControlee(), boucle.soumettre, sur_etat=etats)
+    assert bascule.appui() == "erreur"
+    assert etats == ["attente", "arret"]
+
+
+# Panneau de lecture piloté par le Controleur (étape 5 bis)
+
+
+class FauxPanneau:
+    def __init__(self):
+        self.appels = []
+
+    def __getattr__(self, nom):
+        return lambda *args: self.appels.append((nom, *args))
+
+
+class FausseSortie:
+    def __init__(self):
+        self.en_pause = False
+
+    def pause(self):
+        self.en_pause = True
+
+    def reprendre(self):
+        self.en_pause = False
+
+
+@pytest.fixture
+def avec_panneau(controleur):
+    controleur.panneau = FauxPanneau()
+    controleur.sortie = FausseSortie()
+    controleur.bascule.en_lecture = True
+    return controleur
+
+
+@pytest.mark.parametrize(
+    ("etat", "appel", "statut"),
+    [
+        ("attente", ("montrer",), "lecture"),
+        ("lecture", ("montrer",), "lecture"),
+        ("fin", ("fermer", 1.0), "pret"),
+        ("arret", ("fermer", 0.0), "pret"),
+        ("erreur", ("fermer", 0.0), "erreur"),
+    ],
+)
+def test_panneau_suit_l_etat_de_la_lecture(avec_panneau, etat, appel, statut):
+    avec_panneau.sur_etat(etat)
+    assert avec_panneau.panneau.appels == [appel]
+    assert avec_panneau.etat().statut == statut
+
+
+def test_panneau_desactive_ne_s_affiche_pas(avec_panneau):
+    avec_panneau.basculer_panneau()
+    assert avec_panneau.rechargeur.parametres.panneau is False
+    avec_panneau.sur_etat("attente")
+    assert avec_panneau.panneau.appels == []
+
+
+def test_premier_son_anime_le_panneau(avec_panneau):
+    avec_panneau.son_commence()
+    assert avec_panneau.panneau.appels == [("jouer",)]
+
+
+def test_pause_et_reprise_depuis_le_panneau(avec_panneau):
+    avec_panneau.basculer_pause()
+    assert avec_panneau.sortie.en_pause
+    avec_panneau.basculer_pause()
+    assert not avec_panneau.sortie.en_pause
+    assert avec_panneau.panneau.appels == [("pause", True), ("pause", False)]
+
+
+def test_pause_sans_lecture_ignoree(avec_panneau):
+    avec_panneau.bascule.en_lecture = False
+    avec_panneau.basculer_pause()
+    assert not avec_panneau.sortie.en_pause
+
+
+def test_nouvelle_lecture_et_arret_levent_la_pause(avec_panneau):
+    avec_panneau.basculer_pause()
+    avec_panneau.sur_etat("attente")
+    assert not avec_panneau.sortie.en_pause
+    avec_panneau.basculer_pause()
+    avec_panneau.sur_etat("arret")
+    assert not avec_panneau.sortie.en_pause
+
+
+def test_position_du_panneau_memorisee(avec_panneau):
+    avec_panneau.memoriser_position(120, -40)
+    assert avec_panneau.rechargeur.parametres.panneau_position == (120, -40)

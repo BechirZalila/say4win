@@ -56,6 +56,36 @@ class RaccourciPris(OSError):
     """Le raccourci est déjà enregistré par une autre application."""
 
 
+VK_MENU, VK_LWIN, VK_RWIN = 0x12, 0x5B, 0x5C
+# Touche virtuelle non attribuée, celle qu'utilise AutoHotkey (#MenuMaskKey).
+VK_MASQUE = 0xE8
+KEYEVENTF_KEYUP = 0x0002
+
+
+def _tenue(code: int) -> bool:
+    return bool(ctypes.windll.user32.GetAsyncKeyState(code) & 0x8000)
+
+
+def _envoyer(code: int, relacher: bool) -> None:
+    ctypes.windll.user32.keybd_event(code, 0, KEYEVENTF_KEYUP if relacher else 0, 0)
+
+
+def masquer_modificateurs(
+    tenue: Callable[[int], bool] = _tenue,
+    envoyer: Callable[[int, bool], None] = _envoyer,
+) -> None:
+    """Envoie une touche neutre si Alt ou Windows est encore tenu.
+
+    Le raccourci avale sa touche principale (Échap) : l'application au premier plan ne
+    voit qu'Alt enfoncé puis relâché, active sa barre de menu, et le Ctrl+C simulé s'y
+    perd. Windows ouvrirait de même le menu Démarrer. Une touche neutre entre l'appui et
+    le relâchement l'en empêche.
+    """
+    if any(tenue(code) for code in (VK_MENU, VK_LWIN, VK_RWIN)):
+        envoyer(VK_MASQUE, False)
+        envoyer(VK_MASQUE, True)
+
+
 def analyser(texte: str) -> tuple[int, int]:
     """`"ctrl+alt+space"` → (modificateurs Win32, code de touche virtuelle)."""
     parties = [partie.strip().lower() for partie in texte.split("+")]
@@ -93,6 +123,7 @@ class Raccourci:
         *,
         tolerer_echec: bool = False,
         sur_echec: Callable[[OSError], None] = lambda _erreur: None,
+        masquer: Callable[[], None] = masquer_modificateurs,
     ):
         self.modificateurs, self.touche = analyser(texte)
         self.texte = texte
@@ -100,6 +131,7 @@ class Raccourci:
         self.sur_pret = sur_pret
         self.tolerer_echec = tolerer_echec
         self.sur_echec = sur_echec
+        self.masquer = masquer
         self.pret = threading.Event()
         self._fil: int | None = None
         self._identifiant: int | None = None
@@ -130,6 +162,8 @@ class Raccourci:
                 self.sur_echec(erreur_initiale)
             while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
                 if message.message == WM_HOTKEY and message.wParam == self._identifiant:
+                    # Tout de suite, avant que l'utilisateur ne relâche Alt.
+                    self.masquer()
                     self.rappel()
                 elif message.message == WM_APP:
                     self._traiter_demandes(user32)

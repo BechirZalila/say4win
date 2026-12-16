@@ -2,6 +2,7 @@ import pytest
 
 from say4win.langues import (
     LANGUES_PAR_DEFAUT,
+    SEGMENT_SUIVANT_MIN,
     VOIX_PAR_DEFAUT,
     Detecteur,
     _rattacher,
@@ -264,3 +265,28 @@ def test_alphabet_propre_a_une_seule_langue_active():
 
 def test_alphabet_d_une_langue_inactive_ignore(detecteur):
     assert detecteur.estimer("Привет.") is None
+
+
+# Long silence après la première phrase (bug de l'étape 5 bis) : tout le reste formait un
+# seul segment de plus de 1000 caractères, dont la synthèse (une vingtaine de secondes)
+# durait bien plus que la lecture de la première phrase.
+
+
+def test_segments_progressifs_apres_la_premiere_phrase(detecteur):
+    phrase = "Le panneau de lecture est affiché pendant toute la durée de la synthèse."
+    texte = " ".join([phrase] * 16)  # environ 1170 caractères
+    tailles = [len(s) for s, _ in segmenter(texte, detecteur)]
+    assert tailles[0] == len(phrase)
+    assert tailles[1] <= SEGMENT_SUIVANT_MIN
+    # Chaque segment au plus deux fois plus long que le précédent (ou le minimum).
+    for precedent, courant in zip(tailles, tailles[1:], strict=False):
+        assert courant <= max(SEGMENT_SUIVANT_MIN, 2 * precedent + 1)
+    assert sum(tailles) + len(tailles) - 1 == len(texte)
+
+
+def test_segments_progressifs_plafonnes(detecteur):
+    phrase = "Cette phrase sert seulement à remplir un très long texte monolingue."
+    texte = " ".join([phrase] * 80)
+    segments = segmenter(texte, detecteur, segment_max=600)
+    assert all(len(s) <= 600 for s, _ in segments)
+    assert max(len(s) for s, _ in segments) > 500

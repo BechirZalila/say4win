@@ -40,6 +40,8 @@ ECRITURES = {
 }
 """Alphabets propres à certaines langues ; les langues absentes s'écrivent en latin."""
 SEGMENT_MAX = 2000
+# Taille minimale (en caractères) des segments suivant le premier.
+SEGMENT_SUIVANT_MIN = 150
 """Au-delà, un segment est coupé à une frontière de phrase."""
 
 _PARAGRAPHES = re.compile(r"\n[ \t\r\f\v]*\n\s*")
@@ -189,7 +191,10 @@ def segmenter(
 
     Le premier segment ne contient que la première phrase, pour que la lecture commence
     vite. Les segments suivants regroupent les phrases consécutives de même langue, coupées
-    au-delà de `segment_max` caractères à une frontière de phrase.
+    à une frontière de phrase. Leur taille croît progressivement (au plus deux fois le
+    segment précédent, au moins `SEGMENT_SUIVANT_MIN`, au plus `segment_max`) : la synthèse
+    d'un segment, environ trois fois plus rapide que sa lecture, se termine ainsi avant la
+    fin du segment précédent.
     """
     liste = phrases(texte)
     if not liste:
@@ -205,11 +210,15 @@ def segmenter(
     groupe: list[Phrase] = []
     langue_groupe = None
     taille = 0
+
+    def limite() -> int:
+        return min(segment_max, max(SEGMENT_SUIVANT_MIN, 2 * len(segments[-1][0])))
+
     for phrase, code in zip(liste[1:], langues[1:], strict=True):
-        ajout = len(phrase.texte) + 1
-        if groupe and (code != langue_groupe or taille + ajout > segment_max):
+        ajout = len(phrase.texte) + (1 if groupe else 0)
+        if groupe and (code != langue_groupe or taille + ajout > limite()):
             segments.append((_joindre(groupe), langue_groupe))
-            groupe, taille = [], 0
+            groupe, taille, ajout = [], 0, len(phrase.texte)
         groupe.append(phrase)
         langue_groupe = code
         taille += ajout
