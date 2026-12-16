@@ -47,13 +47,15 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Les tests « reseau » appellent le service de Microsoft, les tests « empaquetage »
-# vérifient l'application construite : exclus par défaut. `pytest -m reseau` ou
+# vérifient l'application construite, les tests « installateur » installent say4win :
+# exclus par défaut. `pytest -m reseau` ou
 # `pytest -m empaquetage` les lance (le dernier -m l'emporte).
-addopts = ["-m", "not reseau and not empaquetage", "--strict-markers"]
+addopts = ["-m", "not reseau and not empaquetage and not installateur", "--strict-markers"]
 markers = [
     "windows: utilise les API Win32 réelles (presse-papiers, registre, raccourci)",
     "reseau: appelle le service de synthèse de Microsoft",
     "empaquetage: vérifie l'application construite dans dist/say4win",
+    "installateur: installe et désinstalle say4win pour de vrai (CI seulement)",
 ]
 
 [tool.ruff]

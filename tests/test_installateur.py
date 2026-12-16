@@ -1,0 +1,240 @@
+"""Installateur Inno Setup (étape 7).
+
+Les tests sans marqueur vérifient que le script reste cohérent avec l'application. Ceux
+marqués `installateur` installent et désinstallent réellement say4win pour l'utilisateur
+courant (programme, registre, menu Démarrer) : ils ne tournent que dans la CI.
+"""
+
+import os
+import re
+import subprocess
+import sys
+import time
+import winreg
+from pathlib import Path
+
+import pytest
+
+RACINE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RACINE / "installer"))
+import installateur  # noqa: E402
+
+from say4win import __version__  # noqa: E402
+
+ISS = RACINE / "installer" / "say4win.iss"
+TEXTE = ISS.read_text(encoding="utf-8-sig")
+
+
+def reglage(nom: str) -> str:
+    trouve = re.search(rf"^{nom}=(.*)$", TEXTE, re.MULTILINE)
+    assert trouve, nom
+    return trouve.group(1).strip()
+
+
+def test_script_en_utf8_avec_bom():
+    # Sans BOM, Inno Setup lirait les accents comme de l'ANSI.
+    assert ISS.read_bytes().startswith(b"\xef\xbb\xbf")
+
+
+def test_installation_par_utilisateur_sans_droits():
+    assert reglage("PrivilegesRequired") == "lowest"
+    assert reglage("DefaultDirName") == r"{userpf}\say4win"
+    assert reglage("MinVersion") == "10.0.22000"
+
+
+def test_mutex_de_l_application():
+    from say4win.application import NOM_MUTEX
+
+    assert reglage("AppMutex") == NOM_MUTEX
+
+
+def test_deux_langues_et_messages_traduits():
+    assert 'Name: "french"' in TEXTE and 'Name: "english"' in TEXTE
+    cles = set(re.findall(r"^(?:french|english)\.(\w+)=", TEXTE, re.MULTILINE))
+    for cle in cles:
+        assert f"french.{cle}=" in TEXTE and f"english.{cle}=" in TEXTE, cle
+    for cle in re.findall(r"\{cm:(\w+)\}", TEXTE):
+        assert cle in cles or cle == "LaunchProgram", cle
+
+
+def test_valeur_run_identique_a_celle_de_l_application(monkeypatch):
+    from say4win import demarrage
+
+    app = r"C:\Users\x\AppData\Local\Programs\say4win"
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", app + r"\say4win.exe")
+    valeur = re.search(r'ValueName: "say4win"; ValueData: "(.*?)";', TEXTE).group(1)
+    valeur = valeur.replace('""', '"').replace("{app}", app)
+    assert valeur == demarrage.commande()
+    assert f'Subkey: "{demarrage.CLE_RUN}"' in TEXTE
+
+
+def test_desinstallation_vise_les_dossiers_de_l_application(monkeypatch):
+    from say4win import journaux, parametres
+
+    monkeypatch.setenv("APPDATA", r"C:\R")
+    monkeypatch.setenv("LOCALAPPDATA", r"C:\L")
+    assert parametres.dossier() == Path(r"C:\R\say4win")
+    assert journaux.dossier().parent == Path(r"C:\L\say4win")
+    assert r"ExpandConstant('{userappdata}\say4win')" in TEXTE
+    assert r"ExpandConstant('{localappdata}\say4win')" in TEXTE
+
+
+def test_commande_de_compilation():
+    commande = installateur.commande(Path("ISCC.exe"), Path(r"C:\depot"), Path(r"C:\i.ico"))
+    assert commande[0] == "ISCC.exe" and commande[-1] == str(ISS)
+    assert f"/DVersion={__version__}" in commande
+    assert any(re.fullmatch(r"/DVersionNum=\d+\.\d+\.\d+\.\d+", c) for c in commande)
+    assert r"/DSource=C:\depot\dist\say4win" in commande
+    assert r"/OC:\depot\dist" in commande
+
+
+# Installation réelle (CI seulement)
+
+SETUP = Path(os.environ.get("SAY4WIN_SETUP", RACINE / "dist" / f"say4win-{__version__}-setup.exe"))
+APP = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "say4win"
+PARAMETRES = Path(os.environ.get("APPDATA", "")) / "say4win"
+JOURNAUX = Path(os.environ.get("LOCALAPPDATA", "")) / "say4win"
+RACCOURCI = (
+    Path(os.environ.get("APPDATA", ""))
+    / "Microsoft"
+    / "Windows"
+    / "Start Menu"
+    / "Programs"
+    / "say4win.lnk"
+)
+CLE_DESINSTALLATION = (
+    r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
+    r"\{6C1F0B52-8E5B-4C36-9C1F-5A4E2D7B9A31}_is1"
+)
+CLE_RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+pytestmark_ci = pytest.mark.skipif(
+    not os.environ.get("CI"), reason="installe et désinstalle say4win : CI seulement"
+)
+
+
+def valeur_run() -> str | None:
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CLE_RUN) as cle:
+            return winreg.QueryValueEx(cle, "say4win")[0]
+    except FileNotFoundError:
+        return None
+
+
+def cle_existe(chemin: str) -> bool:
+    try:
+        winreg.OpenKey(winreg.HKEY_CURRENT_USER, chemin).Close()
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def attendre(condition, delai=90.0) -> bool:
+    fin = time.monotonic() + delai
+    while time.monotonic() < fin:
+        if condition():
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def installer(taches: str) -> None:
+    assert SETUP.exists(), f"{SETUP} absent : lancer installer/installateur.py"
+    subprocess.run(
+        [str(SETUP), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/TASKS={taches}"],
+        check=True,
+        timeout=300,
+    )
+
+
+def desinstaller(*options: str) -> None:
+    # Le désinstallateur se recopie dans %TEMP% et rend la main aussitôt : on attend la
+    # disparition du dossier et de la clé de désinstallation.
+    subprocess.run(
+        [str(APP / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", *options],
+        check=True,
+        timeout=300,
+    )
+    assert attendre(lambda: not APP.exists() and not cle_existe(CLE_DESINSTALLATION))
+
+
+def creer_donnees() -> None:
+    PARAMETRES.mkdir(parents=True, exist_ok=True)
+    (PARAMETRES / "parametres.json").write_text("{}", encoding="utf-8")
+    (JOURNAUX / "logs").mkdir(parents=True, exist_ok=True)
+    (JOURNAUX / "logs" / "say4win.log").write_text("x", encoding="utf-8")
+
+
+@pytest.mark.installateur
+@pytestmark_ci
+def test_installer_avec_options_puis_desinstaller_en_gardant_les_parametres():
+    installer("demarrage,menudemarrer")
+    exe = APP / "say4win.exe"
+    assert exe.exists() and (APP / "unins000.exe").exists()
+    assert (APP / "licenses" / "README.txt").exists()
+    assert valeur_run() == f'"{exe}"'
+    assert RACCOURCI.exists()
+    assert cle_existe(CLE_DESINSTALLATION)
+    resultat = subprocess.run([str(exe), "--version"], capture_output=True, text=True, timeout=60)
+    assert resultat.stdout.strip() == f"say4win {__version__}"
+
+    creer_donnees()
+    desinstaller()
+    assert valeur_run() is None
+    assert not RACCOURCI.exists()
+    assert not JOURNAUX.exists()  # journaux toujours supprimés
+    assert (PARAMETRES / "parametres.json").exists()  # paramètres gardés par défaut
+
+
+@pytest.mark.installateur
+@pytestmark_ci
+def test_installer_sans_options_puis_tout_desinstaller():
+    installer("")
+    assert (APP / "say4win.exe").exists()
+    assert valeur_run() is None
+    assert not RACCOURCI.exists()
+
+    creer_donnees()
+    desinstaller("/SUPPRIMERPARAMETRES")
+    assert not PARAMETRES.exists()
+    assert not JOURNAUX.exists()
+
+
+@pytest.mark.installateur
+@pytestmark_ci
+def test_desinstaller_retire_la_valeur_run_creee_par_le_menu():
+    from say4win import demarrage
+
+    installer("")
+    # Case « Lancer au démarrage » cochée plus tard dans le menu de l'application.
+    demarrage.activer(f'"{APP / "say4win.exe"}"')
+    desinstaller()
+    assert valeur_run() is None
+
+
+@pytest.mark.installateur
+@pytestmark_ci
+def test_desinstaller_laisse_une_valeur_run_etrangere():
+    from say4win import demarrage
+
+    installer("")
+    autre = r'"C:\ailleurs\say4win.exe"'
+    demarrage.activer(autre)
+    try:
+        desinstaller()
+        assert valeur_run() == autre
+    finally:
+        demarrage.desactiver()
+
+
+@pytest.mark.installateur
+@pytestmark_ci
+def test_mise_a_jour_par_dessus_une_installation():
+    installer("")
+    reste = APP / "_internal" / "fichier_d_une_ancienne_version.txt"
+    reste.write_text("x", encoding="utf-8")
+    installer("")
+    assert (APP / "say4win.exe").exists()
+    assert not reste.exists()
+    desinstaller("/SUPPRIMERPARAMETRES")

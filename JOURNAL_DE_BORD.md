@@ -307,6 +307,7 @@ est fiable ; sinon elle est marquée « heure non relevée ». À partir de #28,
 - **Cause** : *probable* : faux positif de Kaspersky sur ce petit exécutable non signé.
 - **Pistes écartées** : supprimer le dossier pour forcer une recompilation (même blocage).
 - **Résolution** : compilation dans la CI, roue publiée en artefact (`lingua-roue`) et réutilisée localement (`gh run download --name lingua-roue --dir build`).
+  Mise à jour du 2026-12-16 (étape 7) : les constructions se font désormais seulement dans la CI ; l'artefact `lingua-roue` est retiré, le poste télécharge l'application ou l'installateur avec `installer/recuperer.py`.
 - **Statut** : contourné.
 - **À retenir** : ne pas modifier l'antivirus de l'utilisateur ; déplacer la construction sur une machine propre.
 

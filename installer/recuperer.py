@@ -1,7 +1,8 @@
-"""Télécharge dans dist/say4win l'application construite par la CI pour un commit poussé.
+"""Télécharge ce que la CI a construit pour un commit poussé.
 
-    python installer/recuperer.py            # commit courant (HEAD)
-    python installer/recuperer.py 79091a6    # autre commit
+    python installer/recuperer.py                  # application de HEAD -> dist/say4win
+    python installer/recuperer.py 79091a6          # application d'un autre commit
+    python installer/recuperer.py --installateur   # installateur de HEAD -> dist/installateur
 
 La CI est la construction de référence : elle compile lingua avec Rust, lance PyInstaller
 et teste l'exécutable. Le poste n'a besoin que de `gh` (GitHub CLI) connecté au dépôt.
@@ -53,6 +54,7 @@ def recuperer(
     reference: str = "HEAD",
     destination: Path = RACINE / "dist" / "say4win",
     sortie: Callable[[list[str]], str] = _sortie,
+    artefact: str = "say4win",
 ) -> Path:
     commit = commit_complet(reference, sortie)
     identifiant = execution_reussie(commit, sortie)
@@ -81,7 +83,7 @@ def recuperer(
             "download",
             str(identifiant),
             "--name",
-            f"say4win-{commit}",
+            f"{artefact}-{commit}",
             "--dir",
             str(destination),
         ]
@@ -92,6 +94,11 @@ def recuperer(
 
 
 if __name__ == "__main__":
+    arguments = [a for a in sys.argv[1:] if a != "--installateur"]
+    reference = arguments[0] if arguments else "HEAD"
     if _sortie(["git", "status", "--porcelain", "--untracked-files=no"]):
         print("Attention : modifications non commitées, absentes de la construction de la CI.")
-    print(recuperer(sys.argv[1] if len(sys.argv) > 1 else "HEAD"))
+    if "--installateur" in sys.argv[1:]:
+        print(recuperer(reference, RACINE / "dist" / "installateur", artefact="say4win-setup"))
+    else:
+        print(recuperer(reference))

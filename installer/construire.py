@@ -12,10 +12,6 @@ la construction d'un commit poussé (voir CLAUDE.md).
 3. PyInstaller (installer/say4win.spec) depuis cet environnement ;
 4. licences des composants embarqués dans dist/say4win/licenses, LICENSE de say4win.
 
-Si la compilation de lingua échoue sur le poste (un antivirus peut bloquer les programmes
-de compilation de Rust), on récupère la roue compilée par la CI avant de relancer :
-
-    gh run download --name lingua-roue --dir build
 """
 
 import shutil

@@ -40,6 +40,7 @@ the repository root with the virtual environment in `.venv\` (PowerShell paths):
 
 # Packaged app: built by CI, never on this PC (see "Builds run in CI" below)
 .venv\Scripts\python installer\recuperer.py      # CI build of HEAD -> dist\say4win
+.venv\Scripts\python installer\recuperer.py --installateur   # CI installer -> dist\installateur
 .venv\Scripts\python -m pytest -m empaquetage   # tests on dist\say4win
 ```
 
@@ -56,9 +57,13 @@ step 7, the installer) is built only by GitHub Actions:
   the 12 menu languages (Rust + maturin), creates a separate `build/env`, runs PyInstaller
   in folder mode, copies licenses. It is meant for CI; locally, Kaspersky blocks a Rust
   build script (see JOURNAL_DE_BORD.md #24).
+- `installer/installateur.py` (same job) compiles `installer/say4win.iss` with Inno Setup
+  (preinstalled on the runner); `pytest -m installateur` then really installs and
+  uninstalls it, so those tests skip unless the `CI` variable is set. A `vX.Y.Z` tag
+  publishes the installer in a GitHub Release (never tag without explicit approval).
 - For a manual check: commit, push, wait for CI (`gh run watch`), then
-  `installer/recuperer.py` downloads the build of that commit into `dist/say4win`
-  (quit a running say4win first).
+  `installer/recuperer.py` downloads the build of that commit into `dist/say4win`, or the
+  installer with `--installateur` (quit a running say4win first).
 - Do not install PyInstaller, maturin, Inno Setup or Rust crates in `.venv` or on the PC.
   The `build` extra in `pyproject.toml` is for CI. Ask the user first if a local build
   ever seems necessary.

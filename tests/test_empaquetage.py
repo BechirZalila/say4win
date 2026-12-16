@@ -217,3 +217,13 @@ def test_recuperer_pendant_que_l_application_tourne(tmp_path, monkeypatch):
         recuperer.recuperer("HEAD", tmp_path / "say4win", FausseConsole('[{"databaseId": 1}]'))
     # Rien n'a été supprimé.
     assert (tmp_path / "say4win" / "say4win.exe").exists()
+
+
+def test_recuperer_l_installateur(tmp_path):
+    import recuperer
+
+    console = FausseConsole('[{"databaseId": 7}]')
+    recuperer.recuperer("HEAD", tmp_path / "installateur", console, artefact="say4win-setup")
+    telechargement = console.commandes[2]
+    assert telechargement[telechargement.index("--name") + 1] == "say4win-setup-" + "a" * 40
+    assert telechargement[telechargement.index("--dir") + 1] == str(tmp_path / "installateur")

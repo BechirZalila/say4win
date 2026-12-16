@@ -8,10 +8,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Aucune |
-| Statut de l'étape | Étape 6 terminée, en attente du feu vert pour l'étape 7 |
+| Étape en cours | Étape 7 : installateur |
+| Statut de l'étape | En cours : script Inno Setup et tests écrits, compilation et tests d'installation dans la CI |
 | Dernière étape terminée | Étape 6 : empaquetage |
-| Prochaine action | Demander le feu vert pour l'étape 7 (installateur) |
+| Prochaine action | Vérifier la CI, puis contrôle manuel de l'installateur (`installer/recuperer.py --installateur`) |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -195,7 +195,7 @@ Statut : **Validée** (ajoutée à la demande de l'utilisateur avant l'étape 6)
 
 ### Étape 6 : empaquetage
 
-Statut : **Terminée, en attente du feu vert**
+Statut : **Validée**
 
 - [x] Spécification PyInstaller en mode dossier, icône de l'application.
 - [x] Dossier `licenses/` avec les licences des dépendances (LGPL de `edge-tts` et `pystray`).
@@ -212,7 +212,7 @@ Statut : **Terminée, en attente du feu vert**
 
 ### Étape 7 : installateur
 
-Statut : À faire
+Statut : **En cours**
 
 - [ ] Script Inno Setup, compilé seulement dans la CI (rien à installer sur le poste) :
       installation par utilisateur dans `%LOCALAPPDATA%\Programs\say4win`,
