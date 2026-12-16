@@ -8,10 +8,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Étape 7 : installateur |
-| Statut de l'étape | En cours : script Inno Setup et tests écrits, compilation et tests d'installation dans la CI |
-| Dernière étape terminée | Étape 6 : empaquetage |
-| Prochaine action | Vérifier la CI, puis contrôle manuel de l'installateur (`installer/recuperer.py --installateur`) |
+| Étape en cours | Aucune |
+| Statut de l'étape | Étape 7 terminée, en attente du feu vert pour l'étape 8 |
+| Dernière étape terminée | Étape 7 : installateur |
+| Prochaine action | Demander le feu vert pour l'étape 8 (recette et première publication) |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -212,14 +212,15 @@ Statut : **Validée**
 
 ### Étape 7 : installateur
 
-Statut : **En cours**
+Statut : **Terminée, en attente du feu vert**
 
-- [ ] Script Inno Setup, compilé seulement dans la CI (rien à installer sur le poste) :
+- [x] Script Inno Setup, compilé seulement dans la CI (rien à installer sur le poste) :
       installation par utilisateur dans `%LOCALAPPDATA%\Programs\say4win`,
       assistant en français et en anglais, options « lancer au démarrage » et « menu
       Démarrer », désinstallation propre (clé Run, paramètres en option).
-- [ ] Construction de l'installateur dans la CI, publication dans les *Releases* sur
-      étiquette `vX.Y.Z`.
+- [x] Construction de l'installateur dans la CI, publication dans les *Releases* sur
+      étiquette `vX.Y.Z` (étape de publication écrite, pas encore exécutée : aucune
+      étiquette avant l'étape 8).
 - Tests (CI) : installation silencieuse, présence des fichiers et de la clé Run,
   désinstallation silencieuse, absence de résidus.
 - Contrôle manuel : installation par l'assistant sur un compte sans droits administrateur.
@@ -236,6 +237,20 @@ Statut : À faire
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-16** : étape 7 terminée. `installer/say4win.iss` (UTF-8 avec BOM, fins de ligne
+  CRLF) : installation par utilisateur dans `{userpf}\say4win` sans droits administrateur,
+  Windows 11 seulement, assistant français et anglais, tâches « démarrage » et « menu
+  Démarrer », détection de l'application lancée par son mutex, nettoyage de `_internal`
+  lors d'une mise à jour, désinstallation : programme, raccourci, journaux, valeur Run si
+  elle lance cette copie (même créée par le menu), paramètres sur question ou avec
+  `/SUPPRIMERPARAMETRES`. `installateur.py` le compile avec Inno Setup 6, préinstallé sur
+  la CI. Tests : 7 de cohérence entre le script et l'application (suite par défaut), 5
+  d'installation et désinstallation réelles (`installateur`, CI seulement). CI : installateur
+  de 38 Mo en artefact, *Release* créée sur étiquette `vX.Y.Z` si elle correspond à
+  `__version__`. `recuperer.py --installateur` le télécharge. Suite : 312 tests par défaut.
+  Aucun nouvel incident au journal de bord. Contrôle manuel confirmé par l'utilisateur
+  (assistant, options, démarrage, désinstallation). Commits bc06b63 et celui de clôture.
 
 - **2026-12-16** : étape 6 terminée. `installer/` : spécification PyInstaller en mode
   dossier (fenêtré, icône 16 à 256 px dessinée comme celle de la zone de notification,
