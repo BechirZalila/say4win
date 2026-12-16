@@ -16,7 +16,14 @@ AVANCE = 2
 
 
 class ErreurSynthese(Exception):
-    """La synthèse d'un segment a échoué après toutes les tentatives."""
+    """La synthèse d'un segment a échoué après toutes les tentatives.
+
+    Le message sert au journal ; l'interface affiche un texte traduit avec `voix`.
+    """
+
+    def __init__(self, message: str, voix: str | None = None):
+        super().__init__(message)
+        self.voix = voix
 
 
 class Sortie(Protocol):
@@ -64,7 +71,9 @@ async def synthetiser(
             )
             if tentative < len(attentes):
                 await dormir(attentes[tentative])
-    raise ErreurSynthese(f"synthèse impossible avec la voix {voix} : {derniere}") from derniere
+    raise ErreurSynthese(
+        f"synthèse impossible avec la voix {voix} : {derniere}", voix
+    ) from derniere
 
 
 async def lire(

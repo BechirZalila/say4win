@@ -40,6 +40,9 @@ version = { attr = "say4win.__version__" }
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"say4win.i18n" = ["*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Les tests « reseau » appellent le service de Microsoft : exclus par défaut.

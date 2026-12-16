@@ -9,9 +9,9 @@ section « État courant » et la met à jour avant de s'arrêter.
 | Champ | Valeur |
 |---|---|
 | Étape en cours | Aucune |
-| Statut de l'étape | Étape 3 terminée, en attente du feu vert pour l'étape 4 |
-| Dernière étape terminée | Étape 3 : multilingue |
-| Prochaine action | Demander le feu vert pour l'étape 4 (paramètres et traductions) |
+| Statut de l'étape | Étape 4 terminée, en attente du feu vert pour l'étape 5 |
+| Dernière étape terminée | Étape 4 : paramètres et traductions |
+| Prochaine action | Demander le feu vert pour l'étape 5 (icône, démarrage, notifications, journaux) |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -114,7 +114,7 @@ Statut : **Validée**
 
 ### Étape 3 : multilingue
 
-Statut : **Terminée, en attente du feu vert**
+Statut : **Validée**
 
 - [x] `langues.py` : normalisation, découpage en phrases (dont `؟` et `…`), détection avec
       `lingua` restreinte aux langues actives, rattachement des phrases courtes ou
@@ -131,16 +131,20 @@ Statut : **Terminée, en attente du feu vert**
 
 ### Étape 4 : paramètres et traductions
 
-Statut : À faire
+Statut : **Terminée, en attente du feu vert**
 
-- [ ] `parametres.py` : valeurs par défaut, lecture et validation de
+- [x] `parametres.py` : valeurs par défaut, lecture et validation de
       `%APPDATA%\say4win\parametres.json`, champ fautif remplacé par sa valeur par défaut,
       écriture, surveillance du fichier et rechargement à chaud (raccourci compris).
-- [ ] Liste des voix (`edge_tts.list_voices()`) en cache, rafraîchie chaque semaine.
-- [ ] `i18n/fr.json`, `i18n/en.json`, fonction `t()`, choix selon la langue de Windows ou
+- [x] Liste des voix (`edge_tts.list_voices()`) en cache, rafraîchie chaque semaine
+      (`voix.py`). Elle ne sert pas à refuser une voix : Denise n'y figure plus mais
+      fonctionne (CONCEPTION.md 4.6).
+- [x] `i18n/fr.json`, `i18n/en.json`, fonction `t()`, choix selon la langue de Windows ou
       le champ `interface`.
-- [ ] Faire passer par `t()` les messages écrits en dur aux étapes 1 et 2 (`__main__.py`,
+- [x] Faire passer par `t()` les messages écrits en dur aux étapes 1 et 2 (`__main__.py`,
       `ErreurSynthese`).
+- [x] Contrôle manuel : débit, raccourci, interface et champ invalide modifiés à chaud
+      dans le fichier (confirmé par l'utilisateur).
 - Tests : fichier absent, corrompu, champ invalide, version inconnue ; aller-retour
   écriture puis lecture ; rechargement après modification ; mêmes clés dans `fr.json` et
   `en.json` ; toute clé utilisée dans le code existe ; cache de voix périmé ou absent.
@@ -150,7 +154,8 @@ Statut : À faire
 Statut : À faire
 
 - [ ] `tray.py` : icône et menu de la section 4.6 de la conception, construit à partir d'un
-      modèle de menu indépendant de `pystray`.
+      modèle de menu indépendant de `pystray`. Le menu ajoute la voix par défaut et la voix
+      choisie de chaque langue même si elles manquent à la liste publiée (cas de Denise).
 - [ ] `demarrage.py` : clé Run, case du menu fidèle à l'état réel du registre.
 - [ ] `notifications.py` : échecs (réseau, sélection vide, raccourci pris, voix inconnue).
 - [ ] Journaux avec rotation dans `%LOCALAPPDATA%\say4win\logs\`.
@@ -195,6 +200,20 @@ Statut : À faire
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-16** : étape 4 terminée. `parametres.py` (valeurs par défaut, validation champ
+  par champ, champ fautif remplacé et signalé, fichier corrompu jamais écrasé, écriture
+  atomique, `Surveillant` par scrutation avec attente d'un fichier stable), `i18n/` (`t()`,
+  langue de Windows ou champ `interface`, tous les messages et l'aide de la ligne de
+  commande traduits), `voix.py` (cache hebdomadaire de la liste des voix, ancien cache
+  gardé hors ligne). `Rechargeur` dans `application.py` : langues, voix, débit, interface
+  et raccourci appliqués à chaud ; `Raccourci.changer` enregistre le nouveau raccourci
+  avant de libérer l'ancien, qui reste actif si le nouveau est pris. Nouvelle option
+  `--parametres`. Découverte : Microsoft ne publie plus `fr-FR-DeniseNeural` ni Henri dans
+  `list_voices()` (fr-FR : Yvette et Yves seulement), mais elles fonctionnent ; la
+  validation par la liste, d'abord écrite, a été retirée et l'utilisateur garde Denise
+  par défaut après écoute comparée avec Yvette. Suite : 184 tests par défaut et 5 tests
+  `reseau` verts. Contrôle manuel des paramètres confirmé.
 
 - **2026-12-16** : étape 3 terminée. `langues.py` : paragraphes normalisés (retours à la
   ligne des PDF), découpage en phrases (`.`, `!`, `?`, `…`, `؟`, `。`, guillemets fermants,

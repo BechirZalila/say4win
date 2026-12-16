@@ -205,6 +205,12 @@ La liste des voix vient de `edge_tts.list_voices()`, mise en cache dans `%APPDAT
 et rafraîchie une fois par semaine. Le menu ne propose par langue que les voix de cette
 langue (une dizaine au plus), en commençant par la région principale.
 
+Cette liste est incomplète : en décembre 2026, `fr-FR-DeniseNeural` et `fr-FR-HenriNeural`
+n'y figurent plus mais fonctionnent toujours. La liste ne sert donc pas à refuser une voix
+(seule la forme du nom est vérifiée, une voix inexistante est signalée à la synthèse), et
+le menu ajoute la voix par défaut et la voix choisie de chaque langue même si elles en sont
+absentes. Denise reste la voix française par défaut (décision du 16 décembre 2026).
+
 ### 4.7 Paramètres
 
 `%APPDATA%\say4win\parametres.json` :
@@ -335,6 +341,7 @@ suite, SignPath.io propose une signature gratuite aux projets libres.
 | Raccourci par défaut | Alt+Échap (décision du 16 décembre 2026, à la place de Ctrl+Alt+Espace, déjà pris sur le poste de développement) |
 | Historique du presse-papiers | Seul le contenu restauré est exclu de Win+V ; le texte lu peut y apparaître (limite acceptée le 16 décembre 2026, section 4.2) |
 | Seuil de changement de langue | Confiance 0,8 pour quitter la langue de la phrase précédente, 0,5 pour la première (16 décembre 2026, section 4.3) |
+| Voix française absente de la liste publiée | Denise reste la voix par défaut ; la liste des voix ne sert pas à refuser une voix (16 décembre 2026, section 4.6) |
 | Langues et voix par défaut | fr-FR, en-US et ar-TN, langues et voix modifiables dans les paramètres |
 | Nom | say4win (application et dépôt) |
 | Interface | Bilingue français et anglais ; README en anglais (`README.md`) et en français (`README.fr.md`) |

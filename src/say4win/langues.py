@@ -72,9 +72,20 @@ def phrases(texte: str) -> list[Phrase]:
 
 def _langue_lingua(code: str) -> Language:
     try:
+        if not re.fullmatch(r"[a-z]{2}", code):
+            raise AttributeError(code)
         return Language.from_iso_code_639_1(getattr(IsoCode639_1, code.upper()))
-    except AttributeError:
+    except (AttributeError, ValueError):
         raise ValueError(f"langue inconnue : {code!r}") from None
+
+
+def code_valide(code: str) -> bool:
+    """Vrai si `code` est un code ISO 639-1 en minuscules connu de la détection."""
+    try:
+        _langue_lingua(code)
+    except ValueError:
+        return False
+    return True
 
 
 class Detecteur:

@@ -4,40 +4,38 @@ import argparse
 import asyncio
 import logging
 import sys
+from pathlib import Path
 
 from say4win import __version__
-from say4win.application import RACCOURCI_PAR_DEFAUT, executer, preparer, voix_par_langue
-from say4win.langues import LANGUES_PAR_DEFAUT, Detecteur
+from say4win.application import executer, preparer, reglages_depuis
+from say4win.i18n import t
 from say4win.lecture import SortieMiniaudio
+from say4win.parametres import Parametres
 from say4win.synthese import ErreurSynthese, lire
 
 
 def main(argv: list[str] | None = None) -> int:
-    analyseur = argparse.ArgumentParser(prog="say4win", description=__doc__)
+    analyseur = argparse.ArgumentParser(prog="say4win", description=t("cli.description"))
     analyseur.add_argument("--version", action="version", version=f"say4win {__version__}")
-    analyseur.add_argument("--dire", metavar="TEXTE", help="lit le texte puis s'arrête")
-    analyseur.add_argument(
-        "--voix", help="voix edge-tts unique pour tout le texte (sinon : voix par langue)"
-    )
-    analyseur.add_argument(
-        "--debit", default="+0%", help="débit de --dire, par exemple --debit=-10%%"
-    )
-    analyseur.add_argument(
-        "--raccourci", default=RACCOURCI_PAR_DEFAUT, help="raccourci global, ex. alt+esc"
-    )
+    analyseur.add_argument("--dire", metavar="TEXTE", help=t("cli.dire"))
+    analyseur.add_argument("--voix", help=t("cli.voix"))
+    analyseur.add_argument("--debit", help=t("cli.debit"))
+    analyseur.add_argument("--raccourci", help=t("cli.raccourci"))
+    analyseur.add_argument("--parametres", type=Path, metavar="FICHIER", help=t("cli.parametres"))
     arguments = analyseur.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s : %(message)s")
 
     if arguments.dire is None:
-        return executer(arguments.raccourci, arguments.voix)
+        return executer(arguments.parametres, arguments.raccourci, arguments.voix)
 
-    segments = preparer(
-        arguments.dire, Detecteur(LANGUES_PAR_DEFAUT), voix_par_langue(arguments.voix)
-    )
+    # Commande de démonstration : paramètres par défaut, sans lire ni créer le fichier.
+    reglages = reglages_depuis(Parametres(), arguments.voix)
+    segments = preparer(arguments.dire, reglages.detecteur, reglages.voix)
     try:
-        asyncio.run(lire(segments, SortieMiniaudio(), debit=arguments.debit))
+        asyncio.run(lire(segments, SortieMiniaudio(), debit=arguments.debit or reglages.debit))
     except ErreurSynthese as erreur:
-        print(f"say4win : {erreur}", file=sys.stderr)
+        texte = t("notif.synthese_impossible", voix=erreur.voix)
+        print(t("app.message", message=texte), file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         return 130

@@ -30,3 +30,15 @@ def test_une_voix_inconnue_echoue_clairement():
 
     with pytest.raises(ErreurSynthese, match="xx-XX-PersonneNeural"):
         asyncio.run(synthetiser("Bonjour.", "xx-XX-PersonneNeural", dormir=sans_attente))
+
+
+def test_liste_des_voix_du_service(tmp_path):
+    from say4win.voix import catalogue, voix_de_langue
+
+    voix = asyncio.run(catalogue(tmp_path / "voix.json"))
+    assert {"en-US-AriaNeural", "ar-TN-ReemNeural"} <= {v.nom for v in voix}
+    for code in ("fr", "en", "ar"):
+        assert voix_de_langue(voix, code)
+    assert (tmp_path / "voix.json").exists()
+    # La liste publiée est incomplète : Denise n'y figure plus (décembre 2026) mais
+    # fonctionne, voir test_les_voix_par_defaut_produisent_un_mp3_lisible.

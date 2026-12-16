@@ -1,6 +1,8 @@
 """Raccourci clavier global : analyse du texte du raccourci et boucle de messages Win32."""
 
+import concurrent.futures
 import ctypes
+import queue
 import threading
 from collections.abc import Callable
 from ctypes import wintypes
@@ -13,6 +15,7 @@ MOD_NOREPEAT = 0x4000
 
 WM_HOTKEY = 0x0312
 WM_QUIT = 0x0012
+WM_APP = 0x8000
 ERROR_HOTKEY_ALREADY_REGISTERED = 1409
 
 MODIFICATEURS = {
@@ -76,10 +79,9 @@ def analyser(texte: str) -> tuple[int, int]:
 class Raccourci:
     """Enregistre un raccourci global et appelle `rappel` à chaque appui.
 
-    `executer` bloque le fil appelant (boucle de messages) jusqu'à `arreter`.
+    `executer` bloque le fil appelant (boucle de messages) jusqu'à `arreter`. `changer`
+    remplace le raccourci pendant que la boucle tourne.
     """
-
-    IDENTIFIANT = 1
 
     def __init__(
         self,
@@ -93,6 +95,8 @@ class Raccourci:
         self.sur_pret = sur_pret
         self.pret = threading.Event()
         self._fil: int | None = None
+        self._identifiant = 1
+        self._demandes: queue.SimpleQueue = queue.SimpleQueue()
 
     def executer(self) -> None:
         user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -102,22 +106,73 @@ class Raccourci:
         # Crée la file de messages du fil avant que `arreter` puisse y poster WM_QUIT.
         user32.PeekMessageW(ctypes.byref(message), None, 0, 0, 0)
         try:
-            if not user32.RegisterHotKey(
-                None, self.IDENTIFIANT, self.modificateurs | MOD_NOREPEAT, self.touche
-            ):
-                code = ctypes.get_last_error()
-                if code == ERROR_HOTKEY_ALREADY_REGISTERED:
-                    raise RaccourciPris(code, f"raccourci déjà utilisé : {self.texte}")
-                raise ctypes.WinError(code)
+            self._enregistrer(
+                user32, self._identifiant, self.texte, self.modificateurs, self.touche
+            )
         finally:
             self.pret.set()
         try:
             self.sur_pret()
             while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
-                if message.message == WM_HOTKEY and message.wParam == self.IDENTIFIANT:
+                if message.message == WM_HOTKEY and message.wParam == self._identifiant:
                     self.rappel()
+                elif message.message == WM_APP:
+                    self._traiter_demandes(user32)
         finally:
-            user32.UnregisterHotKey(None, self.IDENTIFIANT)
+            user32.UnregisterHotKey(None, self._identifiant)
+            self._fil = None
+            self._traiter_demandes(None)
+
+    @staticmethod
+    def _enregistrer(user32, identifiant: int, texte: str, modificateurs: int, touche: int):
+        if not user32.RegisterHotKey(None, identifiant, modificateurs | MOD_NOREPEAT, touche):
+            code = ctypes.get_last_error()
+            if code == ERROR_HOTKEY_ALREADY_REGISTERED:
+                raise RaccourciPris(code, f"raccourci déjà utilisé : {texte}")
+            raise ctypes.WinError(code)
+
+    def _traiter_demandes(self, user32) -> None:
+        """Dans le fil de la boucle : applique les changements demandés par `changer`."""
+        while True:
+            try:
+                texte, modificateurs, touche, futur = self._demandes.get_nowait()
+            except queue.Empty:
+                return
+            if user32 is None:
+                futur.set_exception(RuntimeError("boucle du raccourci arrêtée"))
+                continue
+            if (modificateurs, touche) == (self.modificateurs, self.touche):
+                self.texte = texte
+                futur.set_result(texte)
+                continue
+            # Le nouveau raccourci est enregistré avant de libérer l'ancien : s'il est pris,
+            # l'ancien reste actif.
+            nouvel_identifiant = 3 - self._identifiant
+            try:
+                self._enregistrer(user32, nouvel_identifiant, texte, modificateurs, touche)
+            except OSError as erreur:
+                futur.set_exception(erreur)
+                continue
+            user32.UnregisterHotKey(None, self._identifiant)
+            self._identifiant = nouvel_identifiant
+            self.texte, self.modificateurs, self.touche = texte, modificateurs, touche
+            futur.set_result(texte)
+
+    def changer(self, texte: str) -> concurrent.futures.Future:
+        """Demande le remplacement du raccourci ; le futur échoue avec `RaccourciPris`
+        si le nouveau est déjà pris (l'ancien reste alors actif).
+
+        `RaccourciInvalide` est levée tout de suite si le texte est mal formé.
+        """
+        modificateurs, touche = analyser(texte)
+        futur: concurrent.futures.Future = concurrent.futures.Future()
+        fil = self._fil
+        if fil is None:
+            futur.set_exception(RuntimeError("boucle du raccourci arrêtée"))
+            return futur
+        self._demandes.put((texte, modificateurs, touche, futur))
+        ctypes.WinDLL("user32").PostThreadMessageW(fil, WM_APP, 0, 0)
+        return futur
 
     def arreter(self) -> None:
         if self._fil is not None:

@@ -26,20 +26,18 @@ def test_version_par_python_m():
 
 def test_sans_argument_lance_l_application(monkeypatch):
     appels = []
-    monkeypatch.setattr(
-        "say4win.__main__.executer", lambda raccourci, voix: appels.append((raccourci, voix)) or 0
-    )
+    monkeypatch.setattr("say4win.__main__.executer", lambda *args: appels.append(args) or 0)
     assert main([]) == 0
-    assert appels == [("alt+esc", None)]
+    assert appels == [(None, None, None)]
 
 
-def test_raccourci_et_voix_transmis_a_l_application(monkeypatch):
+def test_options_transmises_a_l_application(monkeypatch, tmp_path):
     appels = []
-    monkeypatch.setattr(
-        "say4win.__main__.executer", lambda raccourci, voix: appels.append((raccourci, voix)) or 2
-    )
-    assert main(["--raccourci", "ctrl+alt+s", "--voix", "en-US-AriaNeural"]) == 2
-    assert appels == [("ctrl+alt+s", "en-US-AriaNeural")]
+    monkeypatch.setattr("say4win.__main__.executer", lambda *args: appels.append(args) or 2)
+    fichier = tmp_path / "p.json"
+    options = ["--raccourci", "ctrl+alt+s", "--voix", "en-US-AriaNeural"]
+    assert main([*options, "--parametres", str(fichier)]) == 2
+    assert appels == [(fichier, "ctrl+alt+s", "en-US-AriaNeural")]
 
 
 class FausseLecture:
@@ -93,6 +91,7 @@ def test_voix_imposee_pour_tout_le_texte(monkeypatch):
 def test_dire_signale_un_echec_de_synthese(monkeypatch, capsys):
     from say4win.synthese import ErreurSynthese
 
-    monkeypatch.setattr("say4win.__main__.lire", FausseLecture(ErreurSynthese("pas de réseau")))
+    erreur = ErreurSynthese("pas de réseau", "fr-FR-DeniseNeural")
+    monkeypatch.setattr("say4win.__main__.lire", FausseLecture(erreur))
     assert main(["--dire", "Bonjour."]) == 1
-    assert "pas de réseau" in capsys.readouterr().err
+    assert "fr-FR-DeniseNeural" in capsys.readouterr().err

@@ -106,3 +106,74 @@ def test_le_raccourci_est_libere_a_l_arret():
         raccourci.arreter()
         fil.join(5)
         assert erreurs == []
+
+
+# Changement à chaud (étape 4)
+
+RARE_2 = "ctrl+alt+shift+f23"
+
+
+@pytest.mark.windows
+def test_changer_de_raccourci_libere_l_ancien():
+    raccourci = Raccourci(RARE, lambda: None)
+    fil, erreurs = demarrer(raccourci)
+    try:
+        assert raccourci.changer(RARE_2).result(5) == RARE_2
+        assert raccourci.texte == RARE_2
+        # L'ancien est libre : une autre boucle peut le prendre ; le nouveau est pris.
+        autre = Raccourci(RARE, lambda: None)
+        fil_autre, erreurs_autre = demarrer(autre)
+        autre.arreter()
+        fil_autre.join(5)
+        assert erreurs_autre == []
+        pris = Raccourci(RARE_2, lambda: None)
+        fil_pris, erreurs_pris = demarrer(pris)
+        fil_pris.join(5)
+        assert len(erreurs_pris) == 1 and isinstance(erreurs_pris[0], RaccourciPris)
+    finally:
+        raccourci.arreter()
+        fil.join(5)
+    assert erreurs == []
+
+
+@pytest.mark.windows
+def test_changer_vers_un_raccourci_pris_garde_l_ancien():
+    occupant = Raccourci(RARE_2, lambda: None)
+    fil_occupant, _ = demarrer(occupant)
+    raccourci = Raccourci(RARE, lambda: None)
+    fil, _ = demarrer(raccourci)
+    try:
+        with pytest.raises(RaccourciPris):
+            raccourci.changer(RARE_2).result(5)
+        assert raccourci.texte == RARE
+        # L'ancien est toujours tenu par `raccourci`.
+        doublon = Raccourci(RARE, lambda: None)
+        fil_doublon, erreurs = demarrer(doublon)
+        fil_doublon.join(5)
+        assert len(erreurs) == 1 and isinstance(erreurs[0], RaccourciPris)
+    finally:
+        raccourci.arreter()
+        occupant.arreter()
+        fil.join(5)
+        fil_occupant.join(5)
+
+
+@pytest.mark.windows
+def test_changer_vers_le_meme_raccourci_ecrit_autrement():
+    raccourci = Raccourci(RARE, lambda: None)
+    fil, _ = demarrer(raccourci)
+    try:
+        assert raccourci.changer("shift+ctrl+alt+F24").result(5) == "shift+ctrl+alt+F24"
+    finally:
+        raccourci.arreter()
+        fil.join(5)
+
+
+def test_changer_un_raccourci_mal_forme_echoue_tout_de_suite():
+    with pytest.raises(RaccourciInvalide):
+        Raccourci(RARE, lambda: None).changer("alt+")
+
+
+def test_changer_sans_boucle_en_cours_echoue():
+    with pytest.raises(RuntimeError):
+        Raccourci(RARE, lambda: None).changer(RARE_2).result(1)

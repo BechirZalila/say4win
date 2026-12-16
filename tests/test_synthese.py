@@ -63,8 +63,9 @@ def test_synthese_echoue_apres_deux_nouvelles_tentatives():
         attentes.append(duree)
 
     faux = FauxCommunicate([ConnectionError("1"), TimeoutError("2"), ConnectionError("3")])
-    with pytest.raises(ErreurSynthese, match="voix v"):
+    with pytest.raises(ErreurSynthese, match="voix v") as echec:
         asyncio.run(synthetiser("x", "v", communicate=faux, dormir=noter))
+    assert echec.value.voix == "v"
     assert len(faux.appels) == 3
     assert attentes == [0.5, 1.0]
 
