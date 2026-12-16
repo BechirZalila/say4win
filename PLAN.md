@@ -8,10 +8,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Étape 0 : socle du projet et suite de tests |
-| Statut de l'étape | Terminée, **en attente du feu vert** pour l'étape 1 |
-| Dernière étape terminée | Étape 0 |
-| Prochaine action | Étape 1 : `synthese.py` et ses tests avec doublure d'`edge-tts` |
+| Étape en cours | Étape 1 : synthèse et lecture |
+| Statut de l'étape | Terminée, **en attente du feu vert** pour l'étape 2 (et de la confirmation d'écoute) |
+| Dernière étape terminée | Étape 1 |
+| Prochaine action | Étape 2 : `hotkey.py`, analyse des raccourcis et ses tests |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -65,7 +65,7 @@ Mise en place à l'étape 0, entretenue à chaque étape.
 
 ### Étape 0 : socle du projet et suite de tests
 
-Statut : **Terminée, en attente du feu vert**
+Statut : **Validée**
 
 - [x] `pyproject.toml` (disposition `src/`, Python 3.12, dépendances et dépendances de dev).
 - [x] Paquet `say4win` minimal : `__init__.py` (version), `__main__.py` (`--version`).
@@ -80,17 +80,19 @@ au vert.
 
 ### Étape 1 : synthèse et lecture (prototype, partie A)
 
-Statut : À faire
+Statut : **Terminée, en attente du feu vert**
 
-- [ ] `synthese.py` : synthèse d'un segment avec `edge-tts`, deux nouvelles tentatives en
+- [x] `synthese.py` : synthèse d'un segment avec `edge-tts`, deux nouvelles tentatives en
       cas d'échec réseau, erreur claire ensuite.
-- [ ] `lecture.py` : décodage MP3 en mémoire et lecture avec `miniaudio`, arrêt immédiat.
-- [ ] Lecture annulable de bout en bout (tâche asyncio, file vidée, son coupé).
-- [ ] Commande de démonstration : `python -m say4win --dire "texte"`.
+- [x] `lecture.py` : décodage MP3 en mémoire et lecture avec `miniaudio`, arrêt immédiat.
+- [x] Lecture annulable de bout en bout (tâche asyncio, file vidée, son coupé).
+- [x] Commande de démonstration : `python -m say4win --dire "texte"`.
+- [x] Avancé depuis l'étape 3 : synthèse anticipée d'au plus deux segments (`lire`).
 - Tests : nouvelles tentatives et erreur (doublure d'`edge-tts`) ; annulation pendant la
   synthèse et pendant la lecture (doublure de sortie audio) ; un test `reseau` qui
   synthétise une phrase courte et vérifie un MP3 non vide.
-- Contrôle manuel : écouter `--dire` en français.
+- [ ] Contrôle manuel : écouter `--dire` en français (phrase jouée, **à confirmer par
+      l'utilisateur**).
 
 ### Étape 2 : raccourci et capture de la sélection (prototype, partie B)
 
@@ -119,7 +121,7 @@ Statut : À faire
       incertaines, regroupement en segments, premier segment limité à une phrase, coupe
       au-delà de 2000 caractères.
 - [ ] Voix par langue (fr-FR Denise, en-US Aria, ar-TN Reem) et langue de repli.
-- [ ] Synthèse anticipée d'au plus deux segments.
+- [x] Synthèse anticipée d'au plus deux segments (faite à l'étape 1).
 - Tests : corpus de textes français, anglais, arabes et mélangés avec le découpage attendu ;
   mot étranger isolé sans changement de voix ; texte copié d'un PDF (retours à la ligne) ;
   texte vide ou sans lettres ; anticipation limitée à deux segments (doublure).
@@ -135,6 +137,8 @@ Statut : À faire
 - [ ] Liste des voix (`edge_tts.list_voices()`) en cache, rafraîchie chaque semaine.
 - [ ] `i18n/fr.json`, `i18n/en.json`, fonction `t()`, choix selon la langue de Windows ou
       le champ `interface`.
+- [ ] Faire passer par `t()` les messages écrits en dur aux étapes 1 et 2 (`__main__.py`,
+      `ErreurSynthese`).
 - Tests : fichier absent, corrompu, champ invalide, version inconnue ; aller-retour
   écriture puis lecture ; rechargement après modification ; mêmes clés dans `fr.json` et
   `en.json` ; toute clé utilisée dans le code existe ; cache de voix périmé ou absent.
@@ -189,6 +193,16 @@ Statut : À faire
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-16** : étape 1 terminée. `synthese.py` (`synthetiser` avec deux nouvelles
+  tentatives à 0,5 s et 1 s, `max_retries=0` côté edge-tts ; `lire` annulable avec au plus
+  deux segments d'avance), `lecture.py` (décodage 24 kHz mono, `SortieMiniaudio`, un
+  périphérique par segment fermé à l'annulation). Les tests de lecture utilisent le pilote
+  NULL de miniaudio, qui simule un périphérique sans carte son. Arrêt mesuré sous 200 ms.
+  Échantillon `tests/donnees/bonjour.mp3` produit par edge-tts. Suite : 23 tests par
+  défaut et 4 tests `reseau` verts (fr-FR, en-US, ar-TN, voix inconnue). Mesure : 1,5 s de
+  synthèse pour une phrase de 5,4 s, à surveiller pour le critère d'acceptation 1
+  (premier segment limité à une phrase à l'étape 3).
 
 - **2026-12-16** : étape 0 terminée. Python 3.12.10 installé pour tout le système par
   l'utilisateur (`C:\Program Files\Python312`, pas encore dans le PATH de la session
