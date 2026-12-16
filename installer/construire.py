@@ -1,6 +1,9 @@
-"""Construit l'application en mode dossier dans dist/say4win.
+"""Construit l'application en mode dossier dans dist/say4win (job `construction` de la CI).
 
     python installer/construire.py
+
+Les constructions se font dans la CI ; sur le poste, `installer/recuperer.py` télécharge
+la construction d'un commit poussé (voir CLAUDE.md).
 
 Étapes :
 1. roue de lingua limitée aux langues du menu (compilée avec Rust, gardée dans build/) ;

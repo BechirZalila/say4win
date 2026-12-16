@@ -294,12 +294,12 @@ est **jamais** écrit, seulement sa longueur et les langues détectées.
 |---|---|---|
 | Langage | Python 3.12 | PSF |
 | Synthèse | `edge-tts` | LGPL-3.0 |
-| Détection de langue | `lingua-language-detector` | Apache-2.0 |
+| Détection de langue | `lingua-language-detector`, recompilé avec les seules langues du menu pour l'application empaquetée | Apache-2.0 |
 | Lecture audio | `miniaudio` (pyminiaudio) | MIT |
 | Icône | `pystray` + `Pillow` | LGPL-3.0, MIT-CMU |
 | Win32 (raccourci, presse-papiers, registre) | `pywin32` | PSF |
 | Notifications | API Win32 de `pystray` (`Icon.notify`) | celle de `pystray` |
-| Empaquetage | PyInstaller (mode dossier) | GPL avec exception, sans effet sur l'app |
+| Empaquetage | PyInstaller (mode dossier), construit par la CI | GPL avec exception, sans effet sur l'app |
 | Installateur | Inno Setup | licence libre propre |
 
 Python est retenu parce que `edge-tts` est la bibliothèque de référence pour ce service ; un
@@ -319,7 +319,8 @@ au moment de la première publication.
 say4win/
   src/say4win/          code
   tests/                tests unitaires (découpage, détection, paramètres)
-  installer/            script Inno Setup, icônes
+  installer/            construction (PyInstaller, lingua réduit), récupération de la
+                        construction de la CI, script Inno Setup
   .github/workflows/    construction de l'installateur sur étiquette vX.Y.Z
   pyproject.toml
   LICENSE               MIT
@@ -388,6 +389,8 @@ suite, SignPath.io propose une signature gratuite aux projets libres.
 | Nom | say4win (application et dépôt) |
 | Segments progressifs | Taille doublée d'un segment à l'autre après la première phrase, pour éviter un long silence sur un texte long (16 décembre 2026, section 4.3) |
 | Touche masque | Touche neutre envoyée tant qu'Alt est tenu, pour que la copie simulée ne se perde pas dans la barre de menu (16 décembre 2026, section 4.2) |
+| Construction par la CI | L'application (puis l'installateur) est construite seulement par GitHub Actions ; le poste ne reçoit ni PyInstaller, ni maturin, ni Inno Setup. Contrôle manuel sur l'artefact téléchargé (16 décembre 2026, section 6.1) |
+| lingua réduit | lingua recompilé depuis lingua-rs avec les 12 langues du menu : application de 91 Mo au lieu de 339 Mo (16 décembre 2026, section 5) |
 | Panneau de lecture | Ajouté avant l'empaquetage : pause et arrêt, bas au centre puis position mémorisée, fermeture automatique, désactivable (16 décembre 2026, section 4.6 bis) |
 | Interface | Bilingue français et anglais ; README en anglais (`README.md`) et en français (`README.fr.md`) |
 | Windows | Windows 11 uniquement |

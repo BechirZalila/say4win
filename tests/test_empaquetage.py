@@ -161,3 +161,59 @@ def test_taille_reduite():
     for inutile in ("_avif", "_imagingft", "_webp", "_imagingcms"):
         assert not list((DIST / "_internal" / "PIL").glob(f"{inutile}*.pyd")), inutile
     assert not (DIST / "_internal" / "_tcl_data" / "tzdata").exists()
+
+
+# Récupération de la construction de la CI
+
+
+class FausseConsole:
+    def __init__(self, executions="[]"):
+        self.executions = executions
+        self.commandes = []
+
+    def __call__(self, commande):
+        self.commandes.append(commande)
+        if commande[:2] == ["git", "rev-parse"]:
+            return "a" * 40
+        if commande[:3] == ["gh", "run", "list"]:
+            return self.executions
+        return ""
+
+
+def test_recuperer_telecharge_l_artefact_du_commit(tmp_path):
+    import recuperer
+
+    console = FausseConsole('[{"databaseId": 42}]')
+    (tmp_path / "say4win").mkdir()
+    (tmp_path / "say4win" / "ancien.txt").write_text("x")
+    recuperer.recuperer("HEAD", tmp_path / "say4win", console)
+    liste, telechargement = console.commandes[1], console.commandes[2]
+    assert liste[liste.index("--commit") + 1] == "a" * 40
+    assert liste[liste.index("--status") + 1] == "success"
+    assert telechargement[:4] == ["gh", "run", "download", "42"]
+    assert telechargement[telechargement.index("--name") + 1] == "say4win-" + "a" * 40
+    # L'ancienne construction est retirée (la fausse console ne télécharge rien).
+    assert not (tmp_path / "say4win").exists()
+    assert not (tmp_path / "say4win.ancien").exists()
+
+
+def test_recuperer_sans_construction_reussie(tmp_path):
+    import recuperer
+
+    with pytest.raises(SystemExit, match="Aucune construction"):
+        recuperer.recuperer("HEAD", tmp_path / "say4win", FausseConsole("[]"))
+
+
+def test_recuperer_pendant_que_l_application_tourne(tmp_path, monkeypatch):
+    import recuperer
+
+    def verrouille(_chemin, _cible):
+        raise PermissionError(5, "Accès refusé")
+
+    (tmp_path / "say4win").mkdir()
+    (tmp_path / "say4win" / "say4win.exe").write_text("x")
+    monkeypatch.setattr(Path, "rename", verrouille)
+    with pytest.raises(SystemExit, match="Quitter say4win"):
+        recuperer.recuperer("HEAD", tmp_path / "say4win", FausseConsole('[{"databaseId": 1}]'))
+    # Rien n'a été supprimé.
+    assert (tmp_path / "say4win" / "say4win.exe").exists()

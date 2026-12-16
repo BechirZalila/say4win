@@ -9,9 +9,9 @@ section « État courant » et la met à jour avant de s'arrêter.
 | Champ | Valeur |
 |---|---|
 | Étape en cours | Étape 6 : empaquetage |
-| Statut de l'étape | En cours : construction validée à 339 Mo, réduction de taille en cours (lingua à 12 langues compilé par la CI) |
+| Statut de l'étape | En cours : application réduite à 91 Mo (lingua à 12 langues), construite par la CI ; journal de bord créé |
 | Dernière étape terminée | Étape 5 bis : panneau de lecture |
-| Prochaine action | Récupérer l'artefact de la CI, contrôle manuel de l'exécutable réduit |
+| Prochaine action | Contrôle manuel de l'exécutable réduit (`installer/recuperer.py`), puis clôture de l'étape 6 |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -42,7 +42,8 @@ pour la suivante.
 2. Lancer `git status` et `git log --oneline -5` : l'arbre doit être propre et à jour avec
    `origin/main`. Sinon, signaler l'écart avant toute chose.
 3. Lancer la suite de tests (à partir de l'étape 0) : elle doit passer.
-4. Si l'étape en cours est « en attente du feu vert », demander le feu vert et ne rien
+4. Parcourir « Trouvailles par domaine » dans `JOURNAL_DE_BORD.md` (pièges déjà connus).
+5. Si l'étape en cours est « en attente du feu vert », demander le feu vert et ne rien
    commencer d'autre.
 
 ## Organisation des tests
@@ -208,7 +209,8 @@ Statut : **En cours**
 
 Statut : À faire
 
-- [ ] Script Inno Setup : installation par utilisateur dans `%LOCALAPPDATA%\Programs\say4win`,
+- [ ] Script Inno Setup, compilé seulement dans la CI (rien à installer sur le poste) :
+      installation par utilisateur dans `%LOCALAPPDATA%\Programs\say4win`,
       assistant en français et en anglais, options « lancer au démarrage » et « menu
       Démarrer », désinstallation propre (clé Run, paramètres en option).
 - [ ] Construction de l'installateur dans la CI, publication dans les *Releases* sur
