@@ -8,10 +8,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Étape 9 : recette et première publication |
-| Statut de l'étape | En cours : README complétés, version 0.1.0 ; recette à faire |
-| Dernière étape terminée | Étape 8 : mises à jour |
-| Prochaine action | Recette des critères sur l'installateur 0.1.0 de la CI |
+| Étape en cours | Aucune |
+| Statut de l'étape | Étape 9 terminée, 0.1.0 publiée ; en attente du feu vert pour l'étape 10 |
+| Dernière étape terminée | Étape 9 : recette et première publication |
+| Prochaine action | Demander le feu vert pour l'étape 10 (signature) |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -245,12 +245,13 @@ Statut : **Validée**
 
 ### Étape 9 : recette et première publication
 
-Statut : **En cours**
+Statut : **Terminée, en attente du feu vert**
 
-- [ ] Critères d'acceptation de la section 8 de la conception, un par un, devant
-      l'utilisateur.
+- [x] Critères d'acceptation de la section 8 de la conception, un par un, devant
+      l'utilisateur (les 7 validés le 2026-12-16 sur l'installateur 0.1.0 de 2b3dcee).
 - [x] README complétés (installation, usage, limites, confidentialité).
-- [ ] Étiquette `v0.1.0` et *Release* publique, **après accord explicite de l'utilisateur**.
+- [x] Étiquette `v0.1.0` et *Release* publique, **après accord explicite de l'utilisateur**
+      (accord donné le 2026-12-16).
 
 ### Étape 10 : signature
 
@@ -264,6 +265,15 @@ Statut : À faire (après la publication de 0.1.0)
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-16** : étape 9 terminée. README anglais et français complétés (installation et
+  SmartScreen, utilisation, tableau des paramètres, mises à jour, désinstallation,
+  confidentialité, limites, développement) ; `mises_a_jour` ajouté à l'exemple de
+  CONCEPTION.md 4.7. Délai entre l'appui et le premier son journalisé (critère 1).
+  Version 0.1.0. Recette : les 7 critères de CONCEPTION.md section 8 validés par
+  l'utilisateur sur l'installateur 0.1.0 de la CI (2b3dcee). Étiquette `v0.1.0` posée sur
+  ce commit de clôture avec l'accord explicite de l'utilisateur ; la CI publie la
+  *Release*. Suite : 362 tests par défaut. Aucun nouvel incident au journal de bord.
 
 - **2026-12-16** : étape 8 terminée (ajoutée à la demande de l'utilisateur ; l'ancienne
   étape 8 devient 9, la signature SignPath devient 10, CONCEPTION.md 6.3 et 6.4).
