@@ -10,7 +10,7 @@ par l'auteur lui-même**, quand say4win aura un peu d'usage : le formulaire exig
 | Exigence | Où |
 |---|---|
 | Licence OSI, pas de code propriétaire | `LICENSE` (MIT) ; dépendances libres (`installer/outils.py` copie leurs licences) |
-| Déjà publié sous la forme à signer | Release v0.1.0 (installateur) |
+| Déjà publié sous la forme à signer | Release v0.1.1 (installateur avec la page de confidentialité ; v0.1.0 ne l'avait pas) |
 | Fonctions décrites sur la page de téléchargement | `README.md` |
 | Page « Code signing policy » avec la mention SignPath, les rôles | Section du `README.md` (et `README.fr.md`) ; à ajouter aussi aux notes des Releases signées |
 | Politique de confidentialité, montrée à l'installation, désactivable | `PRIVACY.md` ; page de l'assistant (`installer/confidentialite.*.txt`) ; option et menu « Mises à jour » |

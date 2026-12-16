@@ -274,6 +274,11 @@ Statut : **Préparée, en attente du dépôt de la demande**
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
 
+- **2026-12-16** : publication de 0.1.1, avec l'accord explicite de l'utilisateur.
+  L'étiquette `v0.1.0` précédait l'étape 10 : son installateur n'avait ni la page de
+  confidentialité ni l'option des mises à jour, exigées par SignPath Foundation pour la
+  forme publiée. 0.1.1 les contient ; les copies 0.1.0 la reçoivent par la mise à jour.
+
 - **2026-12-16** : étape 10 préparée. Conditions de SignPath Foundation relues (pages du
   site et de la documentation, formulaire lu en captures). `PRIVACY.md` ; section « Code
   signing policy » des README (mention exigée, rôles, 0.1.0 non signée). Installateur :
