@@ -11,6 +11,8 @@ import win32api
 import win32event
 import winerror
 
+from say4win.langues import LANGUES_PAR_DEFAUT, VOIX_PAR_DEFAUT, Detecteur, segmenter
+
 journal = logging.getLogger(__name__)
 
 NOM_MUTEX = "Local\\say4win-instance-unique"
@@ -114,13 +116,31 @@ class Bascule:
 
 
 RACCOURCI_PAR_DEFAUT = "alt+esc"
-VOIX_PAR_DEFAUT = "fr-FR-DeniseNeural"
 
 
-def executer(raccourci: str = RACCOURCI_PAR_DEFAUT, voix: str = VOIX_PAR_DEFAUT) -> int:
+def voix_par_langue(voix_unique: str | None = None) -> dict[str, str]:
+    """Voix de chaque langue active ; `voix_unique` impose la même voix partout."""
+    if voix_unique is None:
+        return dict(VOIX_PAR_DEFAUT)
+    return {code: voix_unique for code in LANGUES_PAR_DEFAUT}
+
+
+def preparer(texte: str, detecteur: Detecteur, voix: dict[str, str]) -> list[tuple[str, str]]:
+    """Segments `(texte, voix)` à lire. Seuls la longueur et les langues sont journalisées."""
+    segments = segmenter(texte, detecteur)
+    journal.info(
+        "Lecture : %d caractères, %d segments, langues %s",
+        len(texte),
+        len(segments),
+        ",".join(code for _, code in segments),
+    )
+    return [(morceau, voix[code]) for morceau, code in segments]
+
+
+def executer(raccourci: str = RACCOURCI_PAR_DEFAUT, voix_unique: str | None = None) -> int:
     """Lance l'application jusqu'à Ctrl+C dans la console. Renvoie le code de sortie.
 
-    Version de l'étape 2 : une seule voix, sans icône ni paramètres.
+    Version de l'étape 3 : voix par langue (ou `voix_unique`), sans icône ni paramètres.
     """
     # Importés ici : ces modules touchent aux API Win32 et au son dès leur chargement.
     from say4win import selection
@@ -136,9 +156,14 @@ def executer(raccourci: str = RACCOURCI_PAR_DEFAUT, voix: str = VOIX_PAR_DEFAUT)
 
     fond = BoucleDeFond()
     sortie = SortieMiniaudio()
+    detecteur = Detecteur(LANGUES_PAR_DEFAUT)
+    voix = voix_par_langue(voix_unique)
 
     async def lire_texte(texte: str) -> None:
-        await lire([(texte, voix)], sortie)
+        # Détection hors de la boucle asyncio : un long texte prend quelques dixièmes de
+        # seconde, pendant lesquels un appui d'arrêt doit rester possible.
+        segments = await asyncio.to_thread(preparer, texte, detecteur, voix)
+        await lire(segments, sortie)
 
     def signaler(code: str, erreur: BaseException | None) -> None:
         messages = {

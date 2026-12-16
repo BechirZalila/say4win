@@ -9,9 +9,9 @@ section « État courant » et la met à jour avant de s'arrêter.
 | Champ | Valeur |
 |---|---|
 | Étape en cours | Aucune |
-| Statut de l'étape | Étape 2 terminée, en attente du feu vert pour l'étape 3 |
-| Dernière étape terminée | Étape 2 : raccourci et capture de la sélection |
-| Prochaine action | Demander le feu vert pour l'étape 3 (multilingue) |
+| Statut de l'étape | Étape 3 terminée, en attente du feu vert pour l'étape 4 |
+| Dernière étape terminée | Étape 3 : multilingue |
+| Prochaine action | Demander le feu vert pour l'étape 4 (paramètres et traductions) |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -95,7 +95,7 @@ Statut : **Validée**
 
 ### Étape 2 : raccourci et capture de la sélection (prototype, partie B)
 
-Statut : **Terminée, en attente du feu vert**
+Statut : **Validée**
 
 - [x] `hotkey.py` : lecture d'un raccourci textuel (`alt+esc`), `RegisterHotKey`,
       boucle de messages, détection d'un raccourci déjà pris.
@@ -114,18 +114,20 @@ Statut : **Terminée, en attente du feu vert**
 
 ### Étape 3 : multilingue
 
-Statut : À faire
+Statut : **Terminée, en attente du feu vert**
 
-- [ ] `langues.py` : normalisation, découpage en phrases (dont `؟` et `…`), détection avec
+- [x] `langues.py` : normalisation, découpage en phrases (dont `؟` et `…`), détection avec
       `lingua` restreinte aux langues actives, rattachement des phrases courtes ou
       incertaines, regroupement en segments, premier segment limité à une phrase, coupe
-      au-delà de 2000 caractères.
-- [ ] Voix par langue (fr-FR Denise, en-US Aria, ar-TN Reem) et langue de repli.
+      au-delà de 2000 caractères. Changement de langue à partir d'une confiance de 0,8
+      (écart accepté, voir CONCEPTION.md 4.3).
+- [x] Voix par langue (fr-FR Denise, en-US Aria, ar-TN Reem) et langue de repli.
 - [x] Synthèse anticipée d'au plus deux segments (faite à l'étape 1).
 - Tests : corpus de textes français, anglais, arabes et mélangés avec le découpage attendu ;
   mot étranger isolé sans changement de voix ; texte copié d'un PDF (retours à la ligne) ;
   texte vide ou sans lettres ; anticipation limitée à deux segments (doublure).
-- Contrôle manuel : un paragraphe français, puis anglais, puis arabe, lu avec trois voix.
+- [x] Contrôle manuel : un paragraphe français, puis anglais, puis arabe, lu avec trois voix
+      (confirmé par l'utilisateur).
 
 ### Étape 4 : paramètres et traductions
 
@@ -193,6 +195,19 @@ Statut : À faire
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-16** : étape 3 terminée. `langues.py` : paragraphes normalisés (retours à la
+  ligne des PDF), découpage en phrases (`.`, `!`, `?`, `…`, `؟`, `。`, guillemets fermants,
+  « 3.14 » et les URL non coupés), détection `lingua` restreinte aux langues actives,
+  rattachement des phrases courtes, segments de même langue, premier segment d'une phrase,
+  coupe à 2000 caractères. L'application et `--dire` lisent avec Denise, Aria ou Reem selon
+  la langue ; `--voix` impose une voix unique. Détection lancée hors de la boucle asyncio
+  (`asyncio.to_thread`). Écart accepté par l'utilisateur : seuil de **0,8** pour changer de
+  langue, car avec 0,5 « Le meeting est à 10h. » (0,71) et « J'ai lu ton email ce matin. »
+  (0,51) passaient en anglais ; contrepartie mesurée : « To be or not to be, that is the
+  question. » (0,78) reste en français dans un texte français. Texte fait seulement de
+  phrases courtes : détection sur le texte entier. Suite : 110 tests par défaut et 4 tests
+  `reseau` verts. Contrôle manuel trilingue confirmé.
 
 - **2026-12-16** : étape 2 terminée. `hotkey.py` (analyse des raccourcis textuels,
   `RegisterHotKey` avec `MOD_NOREPEAT`, erreur 1409 traduite en `RaccourciPris`),

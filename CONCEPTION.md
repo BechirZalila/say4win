@@ -137,6 +137,12 @@ d'une application non élevée. Documentée dans le README, sans contournement e
   seules langues activées, ce qui la rend plus rapide et plus fiable.
 - Phrase de moins de 20 caractères ou détection peu sûre (confiance sous 0,5) : elle prend la
   langue de la phrase précédente, ou de la suivante en début de texte.
+- Changer de langue par rapport à la phrase précédente demande une confiance d'au moins 0,8
+  (décision du 16 décembre 2026) : avec 0,5, lingua faisait changer de voix des phrases
+  françaises contenant un anglicisme (« Le meeting est à 10h. », anglais à 0,71). En
+  contrepartie, une phrase étrangère courte et ambiguë garde la voix précédente.
+- Texte fait uniquement de phrases courtes ou incertaines : la langue est détectée sur le
+  texte entier, puis la langue de repli s'applique si la détection reste peu sûre.
 - Les phrases consécutives de même langue forment un segment. Un segment dépasse rarement
   quelques centaines de caractères ; au-delà de 2000, il est coupé à une frontière de phrase.
 - Le premier segment est limité à sa première phrase pour réduire l'attente avant le premier son.
@@ -328,6 +334,7 @@ suite, SignPath.io propose une signature gratuite aux projets libres.
 |---|---|
 | Raccourci par défaut | Alt+Échap (décision du 16 décembre 2026, à la place de Ctrl+Alt+Espace, déjà pris sur le poste de développement) |
 | Historique du presse-papiers | Seul le contenu restauré est exclu de Win+V ; le texte lu peut y apparaître (limite acceptée le 16 décembre 2026, section 4.2) |
+| Seuil de changement de langue | Confiance 0,8 pour quitter la langue de la phrase précédente, 0,5 pour la première (16 décembre 2026, section 4.3) |
 | Langues et voix par défaut | fr-FR, en-US et ar-TN, langues et voix modifiables dans les paramètres |
 | Nom | say4win (application et dépôt) |
 | Interface | Bilingue français et anglais ; README en anglais (`README.md`) et en français (`README.fr.md`) |

@@ -137,3 +137,35 @@ def test_une_deuxieme_instance_est_refusee():
         premiere.liberer()
     # Une fois libérée, une nouvelle instance peut démarrer.
     InstanceUnique(nom).liberer()
+
+
+# Préparation des segments (étape 3)
+
+
+def test_preparer_associe_a_chaque_segment_la_voix_de_sa_langue(caplog):
+    import logging
+
+    from say4win.application import preparer, voix_par_langue
+    from say4win.langues import Detecteur
+
+    texte = (
+        "Ceci est un texte secret en français. "
+        "This is a secret text written in English. "
+        "هذا نص سري مكتوب باللغة العربية."
+    )
+    with caplog.at_level(logging.DEBUG):
+        segments = preparer(texte, Detecteur(), voix_par_langue())
+    assert [voix for _, voix in segments] == [
+        "fr-FR-DeniseNeural",
+        "en-US-AriaNeural",
+        "ar-TN-ReemNeural",
+    ]
+    assert "fr,en,ar" in caplog.text
+    assert "secret" not in caplog.text and "سري" not in caplog.text
+
+
+def test_voix_unique_pour_toutes_les_langues():
+    from say4win.application import voix_par_langue
+    from say4win.langues import LANGUES_PAR_DEFAUT
+
+    assert voix_par_langue("x-Voix") == {code: "x-Voix" for code in LANGUES_PAR_DEFAUT}

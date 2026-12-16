@@ -30,7 +30,7 @@ def test_sans_argument_lance_l_application(monkeypatch):
         "say4win.__main__.executer", lambda raccourci, voix: appels.append((raccourci, voix)) or 0
     )
     assert main([]) == 0
-    assert appels == [("alt+esc", "fr-FR-DeniseNeural")]
+    assert appels == [("alt+esc", None)]
 
 
 def test_raccourci_et_voix_transmis_a_l_application(monkeypatch):
@@ -66,6 +66,28 @@ def test_dire_utilise_denise_par_defaut(monkeypatch):
     monkeypatch.setattr("say4win.__main__.lire", fausse)
     main(["--dire", "Bonjour."])
     assert fausse.appels == [([("Bonjour.", "fr-FR-DeniseNeural")], "+0%")]
+
+
+def test_dire_change_de_voix_selon_la_langue(monkeypatch):
+    fausse = FausseLecture()
+    monkeypatch.setattr("say4win.__main__.lire", fausse)
+    main(["--dire", "Bonjour à tous, ravi de vous voir. Hello everyone, nice to see you tonight."])
+    assert fausse.appels == [
+        (
+            [
+                ("Bonjour à tous, ravi de vous voir.", "fr-FR-DeniseNeural"),
+                ("Hello everyone, nice to see you tonight.", "en-US-AriaNeural"),
+            ],
+            "+0%",
+        )
+    ]
+
+
+def test_voix_imposee_pour_tout_le_texte(monkeypatch):
+    fausse = FausseLecture()
+    monkeypatch.setattr("say4win.__main__.lire", fausse)
+    main(["--dire", "Bonjour à tous. Hello everyone, nice to see you.", "--voix", "x-Voix"])
+    assert [voix for _, voix in fausse.appels[0][0]] == ["x-Voix", "x-Voix"]
 
 
 def test_dire_signale_un_echec_de_synthese(monkeypatch, capsys):
