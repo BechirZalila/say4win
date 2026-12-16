@@ -9,9 +9,9 @@ section « État courant » et la met à jour avant de s'arrêter.
 | Champ | Valeur |
 |---|---|
 | Étape en cours | Étape 0 : socle du projet et suite de tests |
-| Statut de l'étape | À faire, **en attente du feu vert** |
-| Dernière étape terminée | Planification (PLAN.md) |
-| Prochaine action | Créer `pyproject.toml`, le paquet vide et la configuration de pytest |
+| Statut de l'étape | Terminée, **en attente du feu vert** pour l'étape 1 |
+| Dernière étape terminée | Étape 0 |
+| Prochaine action | Étape 1 : `synthese.py` et ses tests avec doublure d'`edge-tts` |
 | Points bloquants | Aucun |
 
 ## Règles de travail
@@ -65,15 +65,15 @@ Mise en place à l'étape 0, entretenue à chaque étape.
 
 ### Étape 0 : socle du projet et suite de tests
 
-Statut : **À faire**
+Statut : **Terminée, en attente du feu vert**
 
-- [ ] `pyproject.toml` (disposition `src/`, Python 3.12, dépendances et dépendances de dev).
-- [ ] Paquet `say4win` minimal : `__init__.py` (version), `__main__.py` (`--version`).
-- [ ] Configuration de pytest (marqueurs `windows` et `reseau`, `reseau` exclu par défaut).
-- [ ] Ruff pour le style et les imports.
-- [ ] Premier test : `python -m say4win --version` affiche la version.
-- [ ] CI GitHub Actions : installation, ruff, pytest sur `windows-latest`.
-- [ ] Commandes de développement ajoutées à `CLAUDE.md`.
+- [x] `pyproject.toml` (disposition `src/`, Python 3.12, dépendances et dépendances de dev).
+- [x] Paquet `say4win` minimal : `__init__.py` (version), `__main__.py` (`--version`).
+- [x] Configuration de pytest (marqueurs `windows` et `reseau`, `reseau` exclu par défaut).
+- [x] Ruff pour le style et les imports.
+- [x] Premier test : `python -m say4win --version` affiche la version.
+- [x] CI GitHub Actions : installation, ruff, pytest sur `windows-latest`.
+- [x] Commandes de développement ajoutées à `CLAUDE.md`.
 
 Critères de fin : environnement créé de zéro avec les commandes documentées, suite et CI
 au vert.
@@ -189,6 +189,13 @@ Statut : À faire
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-16** : étape 0 terminée. Python 3.12.10 installé pour tout le système par
+  l'utilisateur (`C:\Program Files\Python312`, pas encore dans le PATH de la session
+  Claude Code au moment de l'étape). `pyproject.toml` avec toutes les dépendances de la
+  conception (installées sans erreur : edge-tts 7.4.2, lingua 2.2.0, miniaudio 1.73,
+  pystray 0.19.5, Pillow 13.0.0, pywin32 312), paquet minimal, marqueurs pytest, ruff,
+  `.gitattributes` (fins de ligne LF), CI `tests.yml`. Suite : 3 tests verts.
 
 - **2026-12-16** : planification. Création de PLAN.md (étapes, règles, protocole de
   reprise, organisation des tests) et des règles de travail dans CLAUDE.md. En attente du

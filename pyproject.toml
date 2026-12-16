@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "say4win"
+description = "Speak the selected text on Windows 11 with a global shortcut, with automatic language detection and voice switching."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Bechir Zalila" }]
+requires-python = ">=3.12,<3.13"
+dynamic = ["version"]
+classifiers = [
+    "Operating System :: Microsoft :: Windows :: Windows 11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+    "edge-tts",
+    "lingua-language-detector",
+    "miniaudio",
+    "pystray",
+    "Pillow",
+    "pywin32",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+say4win = "say4win.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/BechirZalila/say4win"
+
+[tool.setuptools.dynamic]
+version = { attr = "say4win.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Les tests « reseau » appellent le service de Microsoft : exclus par défaut.
+# `pytest -m reseau` les lance (le dernier -m l'emporte).
+addopts = ["-m", "not reseau", "--strict-markers"]
+markers = [
+    "windows: utilise les API Win32 réelles (presse-papiers, registre, raccourci)",
+    "reseau: appelle le service de synthèse de Microsoft",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

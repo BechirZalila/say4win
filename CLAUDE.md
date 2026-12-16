@@ -10,8 +10,37 @@ language sentence by sentence and switches voice between languages, using the on
 Microsoft Edge TTS service through the `edge-tts` library.
 
 `CONCEPTION.md` (in French) is the validated design for version 1 and the source of truth.
-`PLAN.md` splits it into numbered steps and records progress. Do not document commands
-here until they exist (step 0 adds them).
+`PLAN.md` splits it into numbered steps and records progress.
+
+## Commands
+
+Python 3.12 is installed system-wide in `C:\Program Files\Python312`. All commands run from
+the repository root with the virtual environment in `.venv\` (PowerShell paths):
+
+```powershell
+# One-time setup
+& "C:\Program Files\Python312\python.exe" -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+
+# Default test suite (no network, no sound card); CI runs exactly this
+.venv\Scripts\python -m pytest
+# One file / one test
+.venv\Scripts\python -m pytest tests/test_main.py
+.venv\Scripts\python -m pytest tests/test_main.py::test_version_par_python_m
+# Tests calling the Microsoft TTS service (excluded by default)
+.venv\Scripts\python -m pytest -m reseau
+
+# Lint and format (CI fails on either)
+.venv\Scripts\ruff check .
+.venv\Scripts\ruff format --check .
+
+# Run the app
+.venv\Scripts\python -m say4win --version
+```
+
+The package version lives in `src/say4win/__init__.py` (`__version__`). CI
+(`.github/workflows/tests.yml`, `windows-latest`) runs ruff and the default pytest suite on
+every push to `main`.
 
 ## Working rules (set by the user, mandatory)
 
