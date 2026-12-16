@@ -23,10 +23,12 @@ def main(argv: list[str] | None = None) -> int:
     analyseur.add_argument("--raccourci", help=t("cli.raccourci"))
     analyseur.add_argument("--parametres", type=Path, metavar="FICHIER", help=t("cli.parametres"))
     arguments = analyseur.parse_args(argv)
-    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s : %(message)s")
 
     if arguments.dire is None:
+        # L'application configure ses journaux elle-même (fichier et console).
         return executer(arguments.parametres, arguments.raccourci, arguments.voix)
+
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s : %(message)s")
 
     # Commande de démonstration : paramètres par défaut, sans lire ni créer le fichier.
     reglages = reglages_depuis(Parametres(), arguments.voix)

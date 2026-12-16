@@ -223,7 +223,9 @@ Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
   test d'abord : clignotement de l'état quand une lecture en remplace une autre, état
   bloqué sur « lecture » après une lecture vide, Henri absent du menu (voix alternatives
   de la conception ajoutées). Démarrage affiché « Python » en développement, à vérifier à
-  l'étape 6. Suite : 242 tests par défaut et 8 tests `reseau` verts.
+  l'étape 6. Après le commit d'étape, correction (test d'abord) des journaux affichés en
+  double dans la console (`basicConfig` réservé à `--dire`). Suite : 243 tests par défaut
+  et 8 tests `reseau` verts.
 
 - **2026-12-16** : étape 4 terminée. `parametres.py` (valeurs par défaut, validation champ
   par champ, champ fautif remplacé et signalé, fichier corrompu jamais écrasé, écriture

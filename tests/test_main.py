@@ -95,3 +95,13 @@ def test_dire_signale_un_echec_de_synthese(monkeypatch, capsys):
     monkeypatch.setattr("say4win.__main__.lire", FausseLecture(erreur))
     assert main(["--dire", "Bonjour."]) == 1
     assert "fr-FR-DeniseNeural" in capsys.readouterr().err
+
+
+def test_l_application_n_ajoute_pas_de_journal_console_en_double(monkeypatch):
+    # Bogue de l'étape 5 : basicConfig ajoutait un second affichage console, sans niveau,
+    # en plus de celui de journaux.configurer (lignes INFO dans la console, doublons).
+    appels = []
+    monkeypatch.setattr("logging.basicConfig", lambda **kw: appels.append(kw))
+    monkeypatch.setattr("say4win.__main__.executer", lambda *args: 0)
+    main([])
+    assert appels == []
