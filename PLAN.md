@@ -1,0 +1,195 @@
+# say4win : plan de travail de la version 1
+
+Ce plan découpe la conception ([CONCEPTION.md](CONCEPTION.md)) en étapes livrables. Il sert
+aussi de mémoire entre les sessions Claude Code : toute session commence par lire la
+section « État courant » et la met à jour avant de s'arrêter.
+
+## État courant
+
+| Champ | Valeur |
+|---|---|
+| Étape en cours | Étape 0 : socle du projet et suite de tests |
+| Statut de l'étape | À faire, **en attente du feu vert** |
+| Dernière étape terminée | Planification (PLAN.md) |
+| Prochaine action | Créer `pyproject.toml`, le paquet vide et la configuration de pytest |
+| Points bloquants | Aucun |
+
+## Règles de travail
+
+1. **Une étape à la fois.** Une étape ne commence qu'après le feu vert explicite de
+   l'utilisateur dans la conversation. Le feu vert d'une étape ne vaut pas pour la suivante.
+2. **Tests obligatoires.** Chaque fonctionnalité nouvelle reçoit au moins un test. Chaque
+   bogue corrigé reçoit d'abord un test qui le reproduit (rouge), puis la correction (vert).
+   La suite complète passe avant tout commit.
+3. **Commit et push à la fin de chaque étape**, avec la mise à jour de ce fichier dans le
+   même commit : cases cochées, « État courant », entrée du journal.
+4. **Commits intermédiaires** autorisés dans une étape longue, poussés eux aussi, à
+   condition que la suite passe.
+5. **Écart avec la conception** : le signaler à l'utilisateur, mettre à jour
+   `CONCEPTION.md` après accord, et le noter dans le journal.
+
+### Statuts des étapes
+
+`À faire` → `En cours` → `Terminée, en attente du feu vert` → `Validée`.
+
+Une étape est **Terminée** quand toutes ses cases sont cochées, ses critères de fin
+vérifiés et le commit poussé. Elle devient **Validée** quand l'utilisateur donne le feu vert
+pour la suivante.
+
+### Reprendre le travail dans une nouvelle session
+
+1. Lire « État courant » et l'entrée la plus récente du journal.
+2. Lancer `git status` et `git log --oneline -5` : l'arbre doit être propre et à jour avec
+   `origin/main`. Sinon, signaler l'écart avant toute chose.
+3. Lancer la suite de tests (à partir de l'étape 0) : elle doit passer.
+4. Si l'étape en cours est « en attente du feu vert », demander le feu vert et ne rien
+   commencer d'autre.
+
+## Organisation des tests
+
+Mise en place à l'étape 0, entretenue à chaque étape.
+
+- `tests/` à la racine, `pytest`, un fichier de test par module (`test_langues.py`, …).
+- Marqueurs :
+  - `windows` : touche aux API Win32 réelles (presse-papiers, registre, raccourci).
+    Lancés en local et dans la CI Windows.
+  - `reseau` : appelle le service de synthèse de Microsoft. **Exclus par défaut**, lancés
+    à la demande avant chaque fin d'étape qui touche à la synthèse.
+- Les tests unitaires remplacent `edge-tts` et la sortie audio par des doublures : la suite
+  par défaut ne dépend ni du réseau ni d'une carte son.
+- La CI GitHub Actions (`windows-latest`) lance la suite par défaut à chaque push.
+- Les vérifications impossibles à automatiser (écoute, applications tierces) sont des
+  listes de contrôle manuelles dans l'étape concernée, cochées par l'utilisateur ou devant lui.
+
+## Étapes
+
+### Étape 0 : socle du projet et suite de tests
+
+Statut : **À faire**
+
+- [ ] `pyproject.toml` (disposition `src/`, Python 3.12, dépendances et dépendances de dev).
+- [ ] Paquet `say4win` minimal : `__init__.py` (version), `__main__.py` (`--version`).
+- [ ] Configuration de pytest (marqueurs `windows` et `reseau`, `reseau` exclu par défaut).
+- [ ] Ruff pour le style et les imports.
+- [ ] Premier test : `python -m say4win --version` affiche la version.
+- [ ] CI GitHub Actions : installation, ruff, pytest sur `windows-latest`.
+- [ ] Commandes de développement ajoutées à `CLAUDE.md`.
+
+Critères de fin : environnement créé de zéro avec les commandes documentées, suite et CI
+au vert.
+
+### Étape 1 : synthèse et lecture (prototype, partie A)
+
+Statut : À faire
+
+- [ ] `synthese.py` : synthèse d'un segment avec `edge-tts`, deux nouvelles tentatives en
+      cas d'échec réseau, erreur claire ensuite.
+- [ ] `lecture.py` : décodage MP3 en mémoire et lecture avec `miniaudio`, arrêt immédiat.
+- [ ] Lecture annulable de bout en bout (tâche asyncio, file vidée, son coupé).
+- [ ] Commande de démonstration : `python -m say4win --dire "texte"`.
+- Tests : nouvelles tentatives et erreur (doublure d'`edge-tts`) ; annulation pendant la
+  synthèse et pendant la lecture (doublure de sortie audio) ; un test `reseau` qui
+  synthétise une phrase courte et vérifie un MP3 non vide.
+- Contrôle manuel : écouter `--dire` en français.
+
+### Étape 2 : raccourci et capture de la sélection (prototype, partie B)
+
+Statut : À faire
+
+- [ ] `hotkey.py` : lecture d'un raccourci textuel (`ctrl+alt+space`), `RegisterHotKey`,
+      boucle de messages, détection d'un raccourci déjà pris.
+- [ ] `selection.py` : attente du relâchement des touches, sauvegarde du presse-papiers,
+      copie simulée (Ctrl+Shift+C dans les terminaux), attente du numéro de séquence,
+      restauration, exclusion de l'historique du presse-papiers.
+- [ ] Instance unique par mutex nommé.
+- [ ] Bascule : un appui lit, un appui pendant la lecture arrête.
+- [ ] `python -m say4win` fonctionne avec une seule voix (fr-FR), sans icône.
+- Tests : analyse des raccourcis (valides, invalides) ; reconnaissance des fenêtres de
+  terminal ; `windows` : sauvegarde et restauration du presse-papiers, absence de sélection
+  détectée, deuxième instance refusée ; logique de bascule avec doublures.
+- Contrôle manuel : lecture depuis Edge, le Bloc-notes et Windows Terminal ; presse-papiers
+  intact après lecture.
+
+### Étape 3 : multilingue
+
+Statut : À faire
+
+- [ ] `langues.py` : normalisation, découpage en phrases (dont `؟` et `…`), détection avec
+      `lingua` restreinte aux langues actives, rattachement des phrases courtes ou
+      incertaines, regroupement en segments, premier segment limité à une phrase, coupe
+      au-delà de 2000 caractères.
+- [ ] Voix par langue (fr-FR Denise, en-US Aria, ar-TN Reem) et langue de repli.
+- [ ] Synthèse anticipée d'au plus deux segments.
+- Tests : corpus de textes français, anglais, arabes et mélangés avec le découpage attendu ;
+  mot étranger isolé sans changement de voix ; texte copié d'un PDF (retours à la ligne) ;
+  texte vide ou sans lettres ; anticipation limitée à deux segments (doublure).
+- Contrôle manuel : un paragraphe français, puis anglais, puis arabe, lu avec trois voix.
+
+### Étape 4 : paramètres et traductions
+
+Statut : À faire
+
+- [ ] `parametres.py` : valeurs par défaut, lecture et validation de
+      `%APPDATA%\say4win\parametres.json`, champ fautif remplacé par sa valeur par défaut,
+      écriture, surveillance du fichier et rechargement à chaud (raccourci compris).
+- [ ] Liste des voix (`edge_tts.list_voices()`) en cache, rafraîchie chaque semaine.
+- [ ] `i18n/fr.json`, `i18n/en.json`, fonction `t()`, choix selon la langue de Windows ou
+      le champ `interface`.
+- Tests : fichier absent, corrompu, champ invalide, version inconnue ; aller-retour
+  écriture puis lecture ; rechargement après modification ; mêmes clés dans `fr.json` et
+  `en.json` ; toute clé utilisée dans le code existe ; cache de voix périmé ou absent.
+
+### Étape 5 : icône, démarrage, notifications, journaux
+
+Statut : À faire
+
+- [ ] `tray.py` : icône et menu de la section 4.6 de la conception, construit à partir d'un
+      modèle de menu indépendant de `pystray`.
+- [ ] `demarrage.py` : clé Run, case du menu fidèle à l'état réel du registre.
+- [ ] `notifications.py` : échecs (réseau, sélection vide, raccourci pris, voix inconnue).
+- [ ] Journaux avec rotation dans `%LOCALAPPDATA%\say4win\logs\`.
+- Tests : modèle de menu (voix par langue, coches, libellés dans les deux langues) ;
+  `windows` : clé Run écrite, lue et supprimée sur une clé de test ; **aucun texte lu
+  n'apparaît dans les journaux** (test de non-fuite) ; rotation.
+- Contrôle manuel : menu complet, changement de voix appliqué à la lecture suivante,
+  redémarrage de session avec lancement automatique.
+
+### Étape 6 : empaquetage
+
+Statut : À faire
+
+- [ ] Spécification PyInstaller en mode dossier, icône de l'application.
+- [ ] Dossier `licenses/` avec les licences des dépendances (LGPL de `edge-tts` et `pystray`).
+- [ ] Construction dans la CI, exécutable en artefact.
+- Tests : l'exécutable construit répond à `--version` ; les données (`i18n`, icônes) sont
+  bien embarquées ; les licences attendues sont présentes.
+
+### Étape 7 : installateur
+
+Statut : À faire
+
+- [ ] Script Inno Setup : installation par utilisateur dans `%LOCALAPPDATA%\Programs\say4win`,
+      assistant en français et en anglais, options « lancer au démarrage » et « menu
+      Démarrer », désinstallation propre (clé Run, paramètres en option).
+- [ ] Construction de l'installateur dans la CI, publication dans les *Releases* sur
+      étiquette `vX.Y.Z`.
+- Tests (CI) : installation silencieuse, présence des fichiers et de la clé Run,
+  désinstallation silencieuse, absence de résidus.
+- Contrôle manuel : installation par l'assistant sur un compte sans droits administrateur.
+
+### Étape 8 : recette et première publication
+
+Statut : À faire
+
+- [ ] Critères d'acceptation de la section 8 de la conception, un par un, devant
+      l'utilisateur.
+- [ ] README complétés (installation, usage, limites, confidentialité).
+- [ ] Étiquette `v0.1.0` et *Release* publique, **après accord explicite de l'utilisateur**.
+
+## Journal
+
+Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-16** : planification. Création de PLAN.md (étapes, règles, protocole de
+  reprise, organisation des tests) et des règles de travail dans CLAUDE.md. En attente du
+  feu vert pour l'étape 0.

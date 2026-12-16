@@ -9,11 +9,23 @@ say4win is a Windows 11 tray app that reads the selected text aloud on a global 
 language sentence by sentence and switches voice between languages, using the online
 Microsoft Edge TTS service through the `edge-tts` library.
 
-The repository is still in the **design phase**: there is no code, build, lint or test
-tooling yet. `CONCEPTION.md` (in French) is the validated design for version 1 and the
-source of truth. Read it before writing code, follow its module split and implementation
-steps (section 9), and update it when a design decision changes. Do not document commands
-here until they exist.
+`CONCEPTION.md` (in French) is the validated design for version 1 and the source of truth.
+`PLAN.md` splits it into numbered steps and records progress. Do not document commands
+here until they exist (step 0 adds them).
+
+## Working rules (set by the user, mandatory)
+
+- **Start of every session**: follow "Reprendre le travail" in `PLAN.md`: read "État
+  courant" and the latest journal entry, check `git status` / `git log`, run the test suite.
+- **One step at a time.** Never start a step without the user's explicit go-ahead in the
+  conversation; a go-ahead covers one step only. When a step is finished, stop and ask.
+- **Tests**: every new feature gets at least one test; every bug fix starts with a failing
+  test that reproduces it. The full default suite must pass before any commit.
+- **End of step**: tick the boxes, update "État courant" and add a journal entry in
+  `PLAN.md`, then commit and push in the same commit. No release or tag without explicit
+  approval.
+- Any deviation from `CONCEPTION.md` is raised with the user first, then recorded in both
+  files.
 
 Public repository: https://github.com/BechirZalila/say4win (MIT). Commits use the GitHub
 noreply address configured locally in this repo, not the user's real email.
@@ -52,3 +64,6 @@ with `miniaudio`.
 - Package with **PyInstaller in folder mode, not one-file**: `edge-tts` and `pystray` are
   LGPL-3.0 and must stay replaceable next to the MIT code.
 - Windows 11 only; no macOS/Linux compatibility to preserve.
+- Default test suite needs neither network nor sound card: `edge-tts` and audio output are
+  replaced by test doubles. Real Win32 tests carry the `windows` marker; tests calling the
+  Microsoft service carry `reseau` and are excluded by default.
