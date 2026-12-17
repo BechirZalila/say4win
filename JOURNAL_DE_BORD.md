@@ -47,6 +47,7 @@ Règles de tenue (voir aussi CLAUDE.md) :
 | 28 | 2026-12-16 | Poste | Dossier de l'application à moitié supprimé par le script de récupération | résolu |
 | 29 | 2026-12-16 | Poste | Formulaire de SignPath illisible hors navigateur | contourné |
 | 30 | 2026-12-17 | Win32 | « Aucun texte sélectionné » dans Acrobat Reader | résolu en partie |
+| 31 | 2026-12-17 | Poste | Vérification de mise à jour muette puis coupée | contourné |
 
 ## Trouvailles par domaine
 
@@ -376,3 +377,12 @@ est fiable ; sinon elle est marquée « heure non relevée ». À partir de #28,
 - **Résolution** : la capture attend le texte lui-même jusqu'à 2 s après le début de la copie, puis 100 ms de calme du presse-papiers avant de lire et de restaurer ; début de copie attendu 0,8 s au lieu de 0,4 s ; classe de la fenêtre journalisée avec chaque résultat (jamais le titre, PRIVACY.md mis à jour). Tests d'abord (texte écrit 0,6 s après le début de la copie ; classe journalisée).
 - **Statut** : résolu pour « 0 caractères » ; « Aucune copie reçue » à surveiller grâce à la classe journalisée.
 - **À retenir** : le premier changement du presse-papiers ne veut pas dire que le texte est là.
+
+### [2026-12-17 08:04] #31 : Vérification de mise à jour muette puis coupée
+- **Contexte** : contrôle après les publications 0.1.1 et 0.1.2 : recherche puis téléchargement réel de l'installateur depuis GitHub, en Python dans l'outil Bash.
+- **Symptôme** : aucune sortie, puis `Exit code 124` (commande arrêtée par `timeout 180`) ; plus tôt, la même vérification en arrière-plan était restée muette jusqu'à son arrêt.
+- **Diagnostic** : relance avec `python -u` et des durées affichées : recherche en 1,4 s, téléchargement des 38 Mo en 135 s (environ 290 Ko/s), empreinte valide.
+- **Cause** : *certaine* : débit lent ce matin ; la sortie de Python, mise en tampon, ne montrait pas que la recherche avait déjà réussi.
+- **Résolution** : `python -u`, durées affichées, délai de 5 minutes.
+- **Statut** : contourné.
+- **À retenir** : pour une commande longue, `python -u` et des étapes chronométrées ; sinon un arrêt par délai efface tout ce qui a déjà réussi.
