@@ -13,6 +13,7 @@ section « État courant » et la met à jour avant de s'arrêter.
 | Dernière étape terminée | Étape 10 : signature (préparation) |
 | Prochaine action | L'utilisateur dépose la demande (`installer/signpath/DEMANDE.md`) quand say4win aura de l'usage ; ensuite réglages SignPath et première publication signée |
 | Points bloquants | Aucun |
+| Prochaine version | Voir « À faire pour la prochaine version » (latence, progression de la mise à jour) |
 
 ## Règles de travail
 
@@ -269,6 +270,24 @@ Statut : **Préparée, en attente du dépôt de la demande**
       puis réglages SignPath et première publication signée (hors de cette étape).
 - Tests : option des mises à jour (installation neuve, fichier existant, mise à jour
   silencieuse), page de confidentialité présente, étapes de signature conditionnées.
+
+## À faire pour la prochaine version
+
+Problèmes relevés par l'utilisateur après la publication de 0.1.2 (17 décembre 2026), à
+traiter dans une étape à ouvrir avec son feu vert. Chaque correction commence par un test
+qui reproduit le problème.
+
+- [ ] **Latence du premier son** : le journal mesure 2,8 à 4,8 s entre l'appui et le
+      premier son (« Premier son N ms après l'appui »), loin des 1,5 s du critère 1 de
+      CONCEPTION.md (validé à l'oreille à l'étape 9). Décomposer le délai (capture,
+      détection, synthèse du premier segment, décodage) avant de choisir une piste, par
+      exemple un premier segment plus court ou la lecture en flux (CONCEPTION.md, hors
+      version 1).
+- [ ] **Mise à jour silencieuse** : après le clic sur « Installer la version X », seule
+      une notification signale le téléchargement (environ 2 minutes à 290 Ko/s, journal
+      de bord #31), puis say4win disparaît jusqu'à la barre de progression de
+      l'installateur. Montrer une progression du téléchargement (par exemple dans le
+      panneau de lecture ou une petite fenêtre), avec la possibilité d'annuler.
 
 ## Journal
 
