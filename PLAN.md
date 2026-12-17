@@ -313,6 +313,9 @@ qui reproduit le problème.
       de bord #31), puis say4win disparaît jusqu'à la barre de progression de
       l'installateur. Montrer une progression du téléchargement (par exemple dans le
       panneau de lecture ou une petite fenêtre), avec la possibilité d'annuler.
+- [ ] **Coupure lors du changement de la source audio** : quand on branche des écouteurs ou
+      un écran HDMI, ou qu'on allume des écouteurs Bluetooth appariés au PC, au milieu d'une
+      lecture, le son se coupe mais le panneau de lecture poursuit sa lecture.
 
 ## Journal
 
