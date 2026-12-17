@@ -274,6 +274,9 @@ Statut : **Préparée, en attente du dépôt de la demande**
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
 
+- **2026-12-17** : publication de 0.1.2 (correction Acrobat Reader), avec l'accord
+  explicite de l'utilisateur ; les copies 0.1.0 et 0.1.1 la reçoivent par la mise à jour.
+
 - **2026-12-17** : correction après 0.1.1, « Aucun texte sélectionné » dans Acrobat Reader
   (journal de bord #30). Mesure dans la vraie application : le texte arrive jusqu'à 1,3 s
   après le début de la copie. La capture attend le texte (2 s au plus) puis le calme du
