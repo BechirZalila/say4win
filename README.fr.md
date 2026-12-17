@@ -124,7 +124,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 (Signature gratuite fournie par SignPath.io, certificat de la SignPath Foundation.)
 
 État : la demande auprès de SignPath Foundation est en préparation. Tant qu'elle n'est pas
-acceptée, les versions publiées (0.1.0 à 0.1.2) ne sont pas signées. Ensuite, `say4win.exe`
+acceptée, les versions publiées (0.1.0 à 0.1.3) ne sont pas signées. Ensuite, `say4win.exe`
 et l'installateur de chaque version sont signés.
 
 - Auteurs et relecteurs : [membres du dépôt](https://github.com/BechirZalila/say4win/graphs/contributors),

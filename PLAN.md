@@ -9,9 +9,9 @@ section « État courant » et la met à jour avant de s'arrêter.
 | Champ | Valeur |
 |---|---|
 | Étape en cours | Aucune |
-| Statut de l'étape | Étape 11 terminée, en attente de l'accord pour l'étiquette `v0.1.3` ; étape 10 toujours en attente du dépôt de la demande SignPath |
+| Statut de l'étape | Étape 11 terminée, 0.1.3 publiée ; étape 10 toujours en attente du dépôt de la demande SignPath |
 | Dernière étape terminée | Étape 11 : installateurs Intel et ARM64 (version 0.1.3) |
-| Prochaine action | L'utilisateur donne ou non son accord pour poser `v0.1.3` ; la demande SignPath (`installer/signpath/DEMANDE.md`) reste à déposer quand say4win aura de l'usage |
+| Prochaine action | Essai de la version ARM sur un PC ARM par l'utilisateur ou un tiers ; la demande SignPath (`installer/signpath/DEMANDE.md`) reste à déposer quand say4win aura de l'usage |
 | Points bloquants | Aucun. Version ARM64 non essayée sur un PC ARM physique |
 | Prochaine version | Voir « À faire pour la prochaine version » (latence, progression de la mise à jour) |
 
@@ -273,8 +273,8 @@ Statut : **Préparée, en attente du dépôt de la demande**
 
 ### Étape 11 : installateurs Intel et ARM64 (version 0.1.3)
 
-Statut : **Terminée, en attente de l'accord pour l'étiquette `v0.1.3`** (demandée par
-l'utilisateur le 17 décembre 2026 : un exécutable Intel et un exécutable ARM par la CI).
+Statut : **Terminée, étiquette `v0.1.3` posée avec l'accord de l'utilisateur** (demandée
+le 17 décembre 2026 : un exécutable Intel et un exécutable ARM par la CI).
 
 - [x] CI : job `construction` en matrice, `windows-latest` (x64) et `windows-11-arm`
       (arm64), Python natif de chaque architecture ; artefacts `say4win-<sha>` (Intel,
@@ -325,8 +325,9 @@ Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
   installateurs choisis pour que 0.1.0 à 0.1.2 ne voient jamais celui d'ARM ; la CI
   publie une seule *Release* (job `publication`). `mises_a_jour.py`, `installateur.py`,
   `recuperer.py --arm64` et `say4win.iss` adaptés, tests d'abord ; 374 tests par défaut
-  (hors `test_selection.py`, voir journal de bord #32). Version 0.1.3 ; l'étiquette
-  attend l'accord de l'utilisateur. Commits 971a5a6 et celui de clôture.
+  (hors `test_selection.py`, voir journal de bord #32). Version 0.1.3 ; étiquette `v0.1.3`
+  posée avec l'accord explicite de l'utilisateur. Commits 971a5a6, 1d949c6 et celui de
+  clôture.
 
 - **2026-12-17** : publication de 0.1.2 (correction Acrobat Reader), avec l'accord
   explicite de l'utilisateur ; les copies 0.1.0 et 0.1.1 la reçoivent par la mise à jour.

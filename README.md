@@ -114,7 +114,7 @@ Full details in the [privacy policy](PRIVACY.md).
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
 Status: the application to SignPath Foundation is in preparation. Until it is accepted,
-releases (0.1.0 to 0.1.2) are not signed. Once it is, `say4win.exe` and the installer
+releases (0.1.0 to 0.1.3) are not signed. Once it is, `say4win.exe` and the installer
 of every release are signed.
 
 - Committers and reviewers: [members of the repository](https://github.com/BechirZalila/say4win/graphs/contributors),
