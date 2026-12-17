@@ -26,26 +26,39 @@ jobs:
       - name: Pytest (suite par défaut, sans réseau)
         run: python -m pytest
 
+  # Une construction par architecture : Intel (x64) et ARM (arm64), chacune sur son propre
+  # runner, avec un Python natif. Les artefacts x64 gardent leur nom d'origine
+  # (installer/recuperer.py) ; ceux d'ARM portent le suffixe -arm64.
   construction:
     needs: tests
-    runs-on: windows-latest
-    permissions:
-      contents: write  # création de la Release sur étiquette
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            architecture: x64
+            suffixe: ""
+          - os: windows-11-arm
+            architecture: arm64
+            suffixe: "-arm64"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          architecture: ${{ matrix.architecture }}
           cache: pip
       - name: Installation
         run: python -m pip install -e ".[dev,build]"
-      # Roue de lingua limitée aux langues du menu : compilée avec Rust (présent sur
-      # l'image windows-latest) seulement quand la version ou les langues changent.
+      # Roue de lingua limitée aux langues du menu : compilée avec Rust (présent sur les
+      # images windows-latest et windows-11-arm) seulement quand la version ou les langues
+      # changent.
       - name: Cache de la roue lingua
         uses: actions/cache@v4
         with:
           path: build/lingua-*/*.whl
-          key: lingua-${{ hashFiles('installer/outils.py', 'src/say4win/menu.py') }}
+          key: lingua-${{ matrix.architecture }}-${{ hashFiles('installer/outils.py', 'src/say4win/menu.py') }}
       - name: Construction (PyInstaller, mode dossier)
         run: python installer/construire.py
       - name: Tests de l'application construite
@@ -67,7 +80,7 @@ jobs:
         if: steps.signature.outputs.active == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: say4win-exe-non-signe
+          name: say4win-exe-non-signe-${{ matrix.architecture }}
           path: dist/say4win/say4win.exe
           retention-days: 1
       - name: Signature de say4win.exe
@@ -100,8 +113,8 @@ jobs:
         if: steps.signature.outputs.active == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: say4win-setup-non-signe
-          path: dist/say4win-*-setup.exe
+          name: say4win-setup-non-signe-${{ matrix.architecture }}
+          path: dist/say4win-*-setup*.exe
           retention-days: 1
       - name: Signature de l'installateur
         if: steps.signature.outputs.active == 'true'
@@ -123,8 +136,8 @@ jobs:
         if: steps.signature.outputs.active == 'true'
         shell: pwsh
         run: |
-          Copy-Item build/signe-installateur/say4win-*-setup.exe dist/ -Force
-          Get-ChildItem dist/say4win-*-setup.exe | ForEach-Object {
+          Copy-Item build/signe-installateur/say4win-*-setup*.exe dist/ -Force
+          Get-ChildItem dist/say4win-*-setup*.exe | ForEach-Object {
             $etat = (Get-AuthenticodeSignature $_.FullName).Status
             if ($etat -ne 'Valid') { throw "Signature de $($_.Name) : $etat" }
           }
@@ -134,29 +147,47 @@ jobs:
       - name: Artefact (application)
         uses: actions/upload-artifact@v4
         with:
-          name: say4win-${{ github.sha }}
+          name: say4win-${{ github.sha }}${{ matrix.suffixe }}
           path: dist/say4win
           retention-days: 14
       - name: Artefact (installateur)
         uses: actions/upload-artifact@v4
         with:
-          name: say4win-setup-${{ github.sha }}
+          name: say4win-setup-${{ github.sha }}${{ matrix.suffixe }}
           path: |
-            dist/say4win-*-setup.exe
-            dist/say4win-*-setup.exe.sha256
+            dist/say4win-*-setup*.exe
+            dist/say4win-*-setup*.exe.sha256
           retention-days: 14
+
+  # Une seule Release pour les deux installateurs, une fois les deux constructions réussies.
+  publication:
+    needs: construction
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # création de la Release
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installateurs des deux architectures
+        uses: actions/download-artifact@v4
+        with:
+          pattern: say4win-setup-${{ github.sha }}*
+          merge-multiple: true
+          path: dist
       - name: Release (étiquette vX.Y.Z seulement)
-        if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(python -c "import say4win; print(say4win.__version__)")
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/say4win/__init__.py)
           if [ "v$version" != "${GITHUB_REF_NAME}" ]; then
             echo "L'étiquette ${GITHUB_REF_NAME} ne correspond pas à la version $version" >&2
             exit 1
           fi
-          # L'empreinte est vérifiée par say4win avant d'installer une mise à jour.
-          gh release create "${GITHUB_REF_NAME}" dist/say4win-*-setup.exe \
-            dist/say4win-*-setup.exe.sha256 \
+          ls -l dist
+          # L'empreinte est vérifiée par say4win avant d'installer une mise à jour. Intel
+          # d'abord : les versions 0.1.0 à 0.1.2 prennent le fichier qui finit par -setup.exe.
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/say4win-*-setup.exe dist/say4win-*-setup.exe.sha256 \
+            dist/say4win-*-setup-arm64.exe dist/say4win-*-setup-arm64.exe.sha256 \
             --title "say4win ${version}" --generate-notes

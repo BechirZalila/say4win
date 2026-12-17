@@ -5,9 +5,17 @@
 ;   Source       dossier construit par PyInstaller (dist\say4win)
 ;   Icone        icône de l'installateur (.ico)
 ;   Licence      fichier LICENSE
+;   Architectures  x64compatible (Intel, et ARM par émulation) ou arm64 (application ARM)
+;   NomSortie    nom du fichier produit, sans .exe (say4win-X.Y.Z-setup[-arm64])
 
 #ifndef Version
   #error Passer /DVersion=... (voir installer/installateur.py)
+#endif
+#ifndef Architectures
+  #define Architectures "x64compatible"
+#endif
+#ifndef NomSortie
+  #define NomSortie "say4win-" + Version + "-setup"
 #endif
 
 [Setup]
@@ -32,15 +40,15 @@ PrivilegesRequiredOverridesAllowed=
 DefaultDirName={userpf}\say4win
 DisableProgramGroupPage=yes
 LicenseFile={#Licence}
-OutputBaseFilename=say4win-{#Version}-setup
+OutputBaseFilename={#NomSortie}
 SetupIconFile={#Icone}
 UninstallDisplayIcon={app}\say4win.exe
 UninstallDisplayName=say4win
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#Architectures}
+ArchitecturesInstallIn64BitMode={#Architectures}
 ; Windows 11 seulement.
 MinVersion=10.0.22000
 ; Application lancée (mutex d'instance unique, say4win.application.NOM_MUTEX) : l'assistant

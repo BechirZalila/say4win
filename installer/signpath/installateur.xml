@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Configuration d'artefact SignPath « installateur » : say4win-X.Y.Z-setup.exe seul,
-     dans le zip produit par actions/upload-artifact, construit avec l'exe déjà signé. -->
+<!-- Configuration d'artefact SignPath « installateur » : say4win-X.Y.Z-setup.exe (Intel) ou
+     say4win-X.Y.Z-setup-arm64.exe (ARM), un seul des deux par zip produit par
+     actions/upload-artifact, construit avec l'exe déjà signé. -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <parameters>
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
     <pe-file-set product-name="say4win" product-version="${version}">
-      <include path="say4win-*-setup.exe" />
+      <include path="say4win-*-setup*.exe" />
       <for-each>
         <authenticode-sign />
       </for-each>

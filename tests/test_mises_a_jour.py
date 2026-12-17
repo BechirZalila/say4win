@@ -16,13 +16,15 @@ from say4win import mises_a_jour as maj
 INSTALLATEUR = b"MZ installateur de test" * 1000
 
 
-def reponse_github(version="0.2.0", avec_empreinte=True, **autres) -> dict:
-    nom = f"say4win-{version}-setup.exe"
-    actifs = [{"name": nom, "browser_download_url": f"https://exemple/{nom}"}]
-    if avec_empreinte:
-        actifs.append(
-            {"name": nom + ".sha256", "browser_download_url": f"https://exemple/{nom}.sha256"}
-        )
+def reponse_github(version="0.2.0", avec_empreinte=True, architectures=("x64",), **autres) -> dict:
+    actifs = []
+    for architecture in architectures:
+        nom = maj.nom_installateur(version, architecture)
+        actifs.append({"name": nom, "browser_download_url": f"https://exemple/{nom}"})
+        if avec_empreinte:
+            actifs.append(
+                {"name": nom + ".sha256", "browser_download_url": f"https://exemple/{nom}.sha256"}
+            )
     return {
         "tag_name": f"v{version}",
         "html_url": f"https://github.com/BechirZalila/say4win/releases/tag/v{version}",
@@ -81,6 +83,43 @@ def test_publication_lue():
         installateur="https://exemple/say4win-0.2.0-setup.exe",
         empreinte="https://exemple/say4win-0.2.0-setup.exe.sha256",
     )
+
+
+def test_noms_des_installateurs():
+    # Le nom x64 ne change pas : les versions 0.1.0 à 0.1.2 cherchent « -setup.exe ».
+    assert maj.nom_installateur("0.1.3", "x64") == "say4win-0.1.3-setup.exe"
+    assert maj.nom_installateur("0.1.3", "arm64") == "say4win-0.1.3-setup-arm64.exe"
+    assert not maj.nom_installateur("0.1.3", "arm64").endswith("-setup.exe")
+
+
+@pytest.mark.parametrize(
+    ("machine", "attendu"),
+    [("AMD64", "x64"), ("ARM64", "arm64"), ("aarch64", "arm64"), ("x86", "x64")],
+)
+def test_architecture_courante(monkeypatch, machine, attendu):
+    monkeypatch.setattr(maj.platform, "machine", lambda: machine)
+    assert maj.architecture_courante() == attendu
+
+
+def test_installateur_choisi_selon_l_architecture():
+    donnees = reponse_github("0.2.0", architectures=("arm64", "x64"))  # ARM listé en premier
+    x64 = maj.lire_publication(donnees, "x64")
+    arm = maj.lire_publication(donnees, "arm64")
+    assert x64.installateur == "https://exemple/say4win-0.2.0-setup.exe"
+    assert x64.empreinte == "https://exemple/say4win-0.2.0-setup.exe.sha256"
+    assert arm.installateur == "https://exemple/say4win-0.2.0-setup-arm64.exe"
+    assert arm.empreinte == "https://exemple/say4win-0.2.0-setup-arm64.exe.sha256"
+
+
+def test_arm_sans_installateur_arm_prend_celui_de_x64():
+    # Les anciennes Releases n'ont que l'installateur x64, qui tourne par émulation.
+    publication = maj.lire_publication(reponse_github("0.2.0"), "arm64")
+    assert publication.installateur == "https://exemple/say4win-0.2.0-setup.exe"
+
+
+def test_x64_ne_prend_jamais_l_installateur_arm():
+    donnees = reponse_github("0.2.0", architectures=("arm64",))
+    assert maj.lire_publication(donnees, "x64").installateur is None
 
 
 def test_publication_sans_installateur():

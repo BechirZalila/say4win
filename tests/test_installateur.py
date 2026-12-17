@@ -133,17 +133,45 @@ def test_relance_et_attente_dans_le_script():
 
 
 def test_commande_de_compilation():
-    commande = installateur.commande(Path("ISCC.exe"), Path(r"C:\depot"), Path(r"C:\i.ico"))
+    commande = installateur.commande(
+        Path("ISCC.exe"), Path(r"C:\depot"), Path(r"C:\i.ico"), architecture="x64"
+    )
     assert commande[0] == "ISCC.exe" and commande[-1] == str(ISS)
     assert f"/DVersion={__version__}" in commande
     assert any(re.fullmatch(r"/DVersionNum=\d+\.\d+\.\d+\.\d+", c) for c in commande)
     assert r"/DSource=C:\depot\dist\say4win" in commande
     assert r"/OC:\depot\dist" in commande
+    assert "/DArchitectures=x64compatible" in commande
+    assert f"/DNomSortie=say4win-{__version__}-setup" in commande
+
+
+def test_commande_de_compilation_arm64():
+    commande = installateur.commande(
+        Path("ISCC.exe"), Path(r"C:\depot"), Path(r"C:\i.ico"), architecture="arm64"
+    )
+    assert "/DArchitectures=arm64" in commande
+    assert f"/DNomSortie=say4win-{__version__}-setup-arm64" in commande
+
+
+def test_le_script_prend_architecture_et_nom_de_sortie_de_la_commande():
+    assert reglage("ArchitecturesAllowed") == "{#Architectures}"
+    assert reglage("ArchitecturesInstallIn64BitMode") == "{#Architectures}"
+    assert reglage("OutputBaseFilename") == "{#NomSortie}"
+
+
+def test_chemin_de_l_installateur_par_architecture(monkeypatch, tmp_path):
+    monkeypatch.setattr(installateur.outils, "RACINE", tmp_path)
+    assert installateur.chemin_installateur("x64") == (
+        tmp_path / "dist" / f"say4win-{__version__}-setup.exe"
+    )
+    assert installateur.chemin_installateur("arm64") == (
+        tmp_path / "dist" / f"say4win-{__version__}-setup-arm64.exe"
+    )
 
 
 # Installation réelle (CI seulement)
 
-SETUP = Path(os.environ.get("SAY4WIN_SETUP", RACINE / "dist" / f"say4win-{__version__}-setup.exe"))
+SETUP = Path(os.environ.get("SAY4WIN_SETUP", installateur.chemin_installateur()))
 APP = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "say4win"
 PARAMETRES = Path(os.environ.get("APPDATA", "")) / "say4win"
 JOURNAUX = Path(os.environ.get("LOCALAPPDATA", "")) / "say4win"
@@ -452,9 +480,45 @@ def test_configurations_d_artefacts_signpath(nom):
 
 
 def test_empreinte_recalculee(tmp_path, monkeypatch):
-    setup = tmp_path / "dist" / f"say4win-{__version__}-setup.exe"
+    setup = tmp_path / "dist" / installateur.chemin_installateur().name
     setup.parent.mkdir()
     setup.write_bytes(b"signe")
     monkeypatch.setattr(installateur.outils, "RACINE", tmp_path)
     assert installateur.principal(["--empreinte"]) == setup
     assert setup.with_name(setup.name + ".sha256").exists()
+
+
+# Construction pour Intel et ARM dans la CI (étape 11)
+
+
+def test_construction_pour_intel_et_arm():
+    assert "windows-latest" in FLUX and "windows-11-arm" in FLUX
+    construction = FLUX[FLUX.index("\n  construction:") : FLUX.index("\n  publication:")]
+    assert "matrix:" in construction and "${{ matrix.os }}" in construction
+    assert "architecture: ${{ matrix.architecture }}" in construction  # setup-python
+
+
+def test_artefacts_distincts_par_architecture():
+    # Même nom pour x64 qu'avant (recuperer.py) ; ARM reçoit un suffixe.
+    assert "name: say4win-${{ github.sha }}${{ matrix.suffixe }}" in FLUX
+    assert "name: say4win-setup-${{ github.sha }}${{ matrix.suffixe }}" in FLUX
+    for nom in ("Exe à signer", "Installateur à signer"):
+        assert "${{ matrix.architecture }}" in etape(nom)
+
+
+def test_publication_unique_avec_les_deux_installateurs():
+    publication = FLUX[FLUX.index("\n  publication:") :]
+    assert "needs: construction" in publication
+    assert "startsWith(github.ref, 'refs/tags/v')" in publication
+    assert "pattern: say4win-setup-${{ github.sha }}*" in publication
+    assert "merge-multiple: true" in publication
+    assert FLUX.count("gh release create") == 1
+    assert "dist/say4win-*-setup.exe" in publication
+    assert "dist/say4win-*-setup-arm64.exe" in publication
+
+
+def test_signature_couvre_les_deux_installateurs():
+    texte = (RACINE / "installer" / "signpath" / "installateur.xml").read_text(encoding="utf-8")
+    assert '<include path="say4win-*-setup*.exe" />' in texte  # x64 et arm64
+    assert "say4win-*-setup*.exe" in etape("Installateur à signer")
+    assert "say4win-*-setup*.exe" in etape("Installateur signé et empreinte")

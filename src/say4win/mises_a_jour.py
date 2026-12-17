@@ -10,6 +10,7 @@ import hashlib
 import json
 import logging
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -68,9 +69,23 @@ def plus_recente(publiee: str, actuelle: str) -> bool:
     return cle[:4] > actuelle_cle[:4]
 
 
-def lire_publication(donnees: object) -> Publication | None:
+SUFFIXES_INSTALLATEUR = {"x64": "-setup.exe", "arm64": "-setup-arm64.exe"}
+"""Le nom x64 reste `say4win-X.Y.Z-setup.exe` : les versions 0.1.0 à 0.1.2 cherchent un fichier
+qui se termine par `-setup.exe` et ne doivent jamais tomber sur l'installateur ARM."""
+
+
+def architecture_courante() -> str:
+    """`arm64` pour un Python ARM natif, `x64` sinon (un Python Intel émulé reste `x64`)."""
+    return "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
+
+
+def nom_installateur(version: str, architecture: str) -> str:
+    return f"say4win-{version}{SUFFIXES_INSTALLATEUR[architecture]}"
+
+
+def lire_publication(donnees: object, architecture: str | None = None) -> Publication | None:
     """Release lue dans la réponse de l'API ; None pour un brouillon, une préversion ou une
-    réponse inattendue."""
+    réponse inattendue. `architecture` : celle de la copie installée par défaut."""
     if not isinstance(donnees, dict) or not isinstance(donnees.get("tag_name"), str):
         return None
     if donnees.get("draft") or donnees.get("prerelease"):
@@ -80,7 +95,13 @@ def lire_publication(donnees: object) -> Publication | None:
         for a in donnees.get("assets") or []
         if isinstance(a, dict)
     }
-    installateur = next((n for n in actifs if str(n).endswith("-setup.exe")), None)
+    architecture = architecture or architecture_courante()
+    installateur = None
+    for candidat in (architecture, "x64"):  # ARM : à défaut, l'installateur x64 (émulation)
+        suffixe = SUFFIXES_INSTALLATEUR[candidat]
+        installateur = next((n for n in actifs if str(n).endswith(suffixe)), None)
+        if installateur:
+            break
     return Publication(
         version=donnees["tag_name"].removeprefix("v"),
         page=str(donnees.get("html_url") or f"https://github.com/{DEPOT}/releases"),

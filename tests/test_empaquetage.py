@@ -112,6 +112,18 @@ def test_exe_version():
 
 
 @pytest.mark.empaquetage
+def test_exe_de_l_architecture_de_la_construction():
+    from say4win import mises_a_jour
+
+    # En-tête PE : champ Machine, juste après la signature « PE\0\0 ».
+    donnees = EXE.read_bytes()[:4096]
+    decalage = int.from_bytes(donnees[0x3C:0x40], "little")
+    machine = int.from_bytes(donnees[decalage + 4 : decalage + 6], "little")
+    attendu = {"x64": 0x8664, "arm64": 0xAA64}[mises_a_jour.architecture_courante()]
+    assert machine == attendu
+
+
+@pytest.mark.empaquetage
 def test_exe_diagnostic():
     resultat = lancer("--diagnostic")
     assert resultat.returncode == 0, resultat.stdout + resultat.stderr
@@ -227,3 +239,32 @@ def test_recuperer_l_installateur(tmp_path):
     telechargement = console.commandes[2]
     assert telechargement[telechargement.index("--name") + 1] == "say4win-setup-" + "a" * 40
     assert telechargement[telechargement.index("--dir") + 1] == str(tmp_path / "installateur")
+
+
+def test_recuperer_la_construction_arm64(tmp_path):
+    import recuperer
+
+    console = FausseConsole('[{"databaseId": 7}]')
+    recuperer.recuperer("HEAD", tmp_path / "say4win-arm64", console, architecture="arm64")
+    recuperer.recuperer(
+        "HEAD", tmp_path / "i", console, artefact="say4win-setup", architecture="arm64"
+    )
+    noms = [
+        c[c.index("--name") + 1] for c in console.commandes if c[:3] == ["gh", "run", "download"]
+    ]
+    assert noms == ["say4win-" + "a" * 40 + "-arm64", "say4win-setup-" + "a" * 40 + "-arm64"]
+
+
+def test_destination_par_defaut_selon_l_architecture():
+    import recuperer
+
+    assert (
+        recuperer.dossier_par_defaut("x64", installateur=False)
+        == recuperer.RACINE / "dist" / "say4win"
+    )
+    assert recuperer.dossier_par_defaut("arm64", installateur=False) == (
+        recuperer.RACINE / "dist" / "say4win-arm64"
+    )
+    assert recuperer.dossier_par_defaut("arm64", installateur=True) == (
+        recuperer.RACINE / "dist" / "installateur-arm64"
+    )

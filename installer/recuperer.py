@@ -3,6 +3,8 @@
     python installer/recuperer.py                  # application de HEAD -> dist/say4win
     python installer/recuperer.py 79091a6          # application d'un autre commit
     python installer/recuperer.py --installateur   # installateur de HEAD -> dist/installateur
+    python installer/recuperer.py --arm64          # idem pour ARM : dist/say4win-arm64,
+                                                   # avec --installateur dist/installateur-arm64
 
 La CI est la construction de référence : elle compile lingua avec Rust, lance PyInstaller
 et teste l'exécutable. Le poste n'a besoin que de `gh` (GitHub CLI) connecté au dépôt.
@@ -50,13 +52,21 @@ def execution_reussie(commit: str, sortie: Callable[[list[str]], str] = _sortie)
     return executions[0]["databaseId"] if executions else None
 
 
+def dossier_par_defaut(architecture: str = "x64", installateur: bool = False) -> Path:
+    nom = "installateur" if installateur else "say4win"
+    return RACINE / "dist" / (nom if architecture == "x64" else f"{nom}-{architecture}")
+
+
 def recuperer(
     reference: str = "HEAD",
     destination: Path = RACINE / "dist" / "say4win",
     sortie: Callable[[list[str]], str] = _sortie,
     artefact: str = "say4win",
+    architecture: str = "x64",
 ) -> Path:
     commit = commit_complet(reference, sortie)
+    # Les artefacts x64 gardent leur nom d'origine ; ceux d'ARM reçoivent un suffixe (CI).
+    suffixe = "" if architecture == "x64" else f"-{architecture}"
     identifiant = execution_reussie(commit, sortie)
     if identifiant is None:
         raise SystemExit(
@@ -83,7 +93,7 @@ def recuperer(
             "download",
             str(identifiant),
             "--name",
-            f"{artefact}-{commit}",
+            f"{artefact}-{commit}{suffixe}",
             "--dir",
             str(destination),
         ]
@@ -94,11 +104,18 @@ def recuperer(
 
 
 if __name__ == "__main__":
-    arguments = [a for a in sys.argv[1:] if a != "--installateur"]
+    options = ("--installateur", "--arm64")
+    arguments = [a for a in sys.argv[1:] if a not in options]
     reference = arguments[0] if arguments else "HEAD"
+    architecture = "arm64" if "--arm64" in sys.argv[1:] else "x64"
+    installateur = "--installateur" in sys.argv[1:]
     if _sortie(["git", "status", "--porcelain", "--untracked-files=no"]):
         print("Attention : modifications non commitées, absentes de la construction de la CI.")
-    if "--installateur" in sys.argv[1:]:
-        print(recuperer(reference, RACINE / "dist" / "installateur", artefact="say4win-setup"))
-    else:
-        print(recuperer(reference))
+    print(
+        recuperer(
+            reference,
+            dossier_par_defaut(architecture, installateur),
+            artefact="say4win-setup" if installateur else "say4win",
+            architecture=architecture,
+        )
+    )
