@@ -316,6 +316,20 @@ qui reproduit le problème.
 - [ ] **Coupure lors du changement de la source audio** : quand on branche des écouteurs ou
       un écran HDMI, ou qu'on allume des écouteurs Bluetooth appariés au PC, au milieu d'une
       lecture, le son se coupe mais le panneau de lecture poursuit sa lecture.
+- [ ] **Courts passages entre délimiteurs dans une autre langue** : pour une phrase de la
+      forme `(court texte en langue 1) « long texte en langue 2 »`, ou un court passage
+      entouré de guillemets, parenthèses, crochets, etc. suivi d'un long texte dans une autre
+      langue, le tout dans la même phrase, la détection (`langues.py`, une langue par phrase)
+      retient la langue 2 pour toute la phrase et lit donc le court passage en langue 1 avec
+      la voix de la langue 2. Reconnaître séparément les passages délimités, quel que soit le
+      délimiteur (guillemets droits, anglais, français `« »`, allemands, `‹ ›`, japonais
+      `「 」`, parenthèses, crochets, accolades, tirets cadratins, etc.) : détecter la langue
+      de chaque passage et du reste de la phrase, puis les lire chacun avec la voix qui
+      convient. Points à trancher à l'ouverture de l'étape : passages très courts (un ou
+      deux mots, où la détection est peu fiable, avec repli sur la langue du contexte),
+      délimiteurs imbriqués ou non fermés, apostrophes confondues avec des guillemets
+      simples, et écart éventuel avec CONCEPTION.md (à y consigner d'abord avec l'accord de
+      l'utilisateur).
 
 ## Journal
 
