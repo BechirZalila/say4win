@@ -125,3 +125,46 @@ def test_la_selection_n_apparait_pas_dans_le_journal(presse_papiers, caplog):
     selection.capturer(copier=copier, relacher=sans_relachement, classe=lambda: "")
     assert "caractères" in caplog.text
     assert secret not in caplog.text
+
+
+@pytest.mark.windows
+def test_texte_ecrit_longtemps_apres_le_debut_de_la_copie(presse_papiers):
+    # Acrobat Reader signale la copie, puis n'écrit le texte que jusqu'à 1,3 s plus tard
+    # (mesure du 2026-12-17, journal de bord #30).
+    import threading
+    import time
+
+    ecrire(presse_papiers, "contenu de l'utilisateur")
+    prive = presse_papiers.RegisterClipboardFormat("say4win-test-acrobat")
+
+    def copier(terminal):
+        ecrire(presse_papiers, None, [(prive, b"debut")])
+
+        def plus_tard():
+            time.sleep(0.6)
+            ecrire(presse_papiers, "Texte du PDF.", [(prive, b"fin")])
+
+        threading.Thread(target=plus_tard, daemon=True).start()
+
+    texte = selection.capturer(
+        copier=copier, relacher=sans_relachement, classe=lambda: "AcrobatSDIWindow"
+    )
+    assert texte == "Texte du PDF."
+    time.sleep(0.1)
+    assert selection.lire_texte() == "contenu de l'utilisateur"
+
+
+@pytest.mark.windows
+def test_classe_de_la_fenetre_journalisee(presse_papiers, caplog):
+    caplog.set_level("INFO")
+    copier = copie_simulee(presse_papiers, "abc")
+    selection.capturer(copier=copier, relacher=sans_relachement, classe=lambda: "AcrobatSDIWindow")
+    assert "AcrobatSDIWindow" in caplog.text
+    caplog.clear()
+    selection.capturer(
+        copier=lambda terminal: None,
+        relacher=sans_relachement,
+        classe=lambda: "AcrobatSDIWindow",
+        delai=0.1,
+    )
+    assert "AcrobatSDIWindow" in caplog.text

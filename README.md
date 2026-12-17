@@ -86,7 +86,7 @@ Full details in the [privacy policy](PRIVACY.md).
 - Update checks contact `api.github.com`, which sees your IP address. They can be turned
   off (see above).
 - The text being read is never written to the logs (`%LOCALAPPDATA%\say4win\logs`): only
-  its length, the detected languages and timings.
+  its length, the detected languages, timings and the window class name.
 - The selection is captured through the clipboard, whose previous content is restored
   right after. If the Windows clipboard history (Win+V) is on, the text you had read may
   appear in it.

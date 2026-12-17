@@ -93,7 +93,8 @@ Tous les détails dans la [politique de confidentialité](PRIVACY.md).
 - La recherche des mises à jour contacte `api.github.com`, qui voit votre adresse IP. Elle
   peut être désactivée (voir plus haut).
 - Le texte lu n'est jamais écrit dans les journaux (`%LOCALAPPDATA%\say4win\logs`) : seuls
-  sa longueur, les langues détectées et des durées y figurent.
+  sa longueur, les langues détectées, des durées et le nom de classe de la fenêtre y
+  figurent.
 - La sélection est capturée par le presse-papiers, dont le contenu précédent est restauré
   aussitôt. Si l'historique du presse-papiers de Windows (Win+V) est activé, le texte lu
   peut y apparaître.

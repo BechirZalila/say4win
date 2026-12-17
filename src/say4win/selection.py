@@ -37,7 +37,14 @@ CLASSES_TERMINAL = {
 # propriétaire) : on ne sait pas les copier, Windows les recrée en partie lui-même.
 FORMATS_IGNORES = {2, 3, 9, 14, 0x80, 0x82, 0x83, 0x8E}
 
-DELAI_COPIE = 0.4
+DELAI_COPIE = 0.8
+"""Attente du début de la copie (premier changement du presse-papiers)."""
+DELAI_TEXTE = 2.0
+"""Attente du texte après le début de la copie : Acrobat Reader l'écrit jusqu'à 1,3 s plus
+tard (journal de bord #30)."""
+CALME = 0.1
+"""Le presse-papiers doit rester inchangé ce temps avant la restauration, pour que
+l'application ait fini d'écrire ses formats."""
 DELAI_RELACHEMENT = 1.0
 
 Sauvegarde = list[tuple[int, bytes]]
@@ -128,6 +135,25 @@ def lire_texte() -> str | None:
         return win32clipboard.GetClipboardData(win32clipboard.CF_UNICODETEXT)
 
 
+def _texte_disponible() -> str | None:
+    """Texte du presse-papiers, ou None s'il manque ou si le presse-papiers est occupé
+    (l'application est encore en train d'écrire)."""
+    try:
+        return lire_texte()
+    except pywintypes.error:
+        return None
+
+
+def _attendre_le_calme(delai: float) -> None:
+    """Attend que le numéro de séquence reste stable `CALME` secondes (au plus `delai`)."""
+    fin = time.monotonic() + delai
+    numero, depuis = numero_sequence(), time.monotonic()
+    while time.monotonic() < fin and time.monotonic() - depuis < CALME:
+        time.sleep(0.01)
+        if numero_sequence() != numero:
+            numero, depuis = numero_sequence(), time.monotonic()
+
+
 def _touche(code: int, relacher: bool = False) -> None:
     user32.keybd_event(code, 0, KEYEVENTF_KEYUP if relacher else 0, 0)
 
@@ -165,6 +191,7 @@ def capturer(
     relacher: Callable[[], None] = attendre_relachement,
     classe: Callable[[], str] = classe_premier_plan,
     delai: float = DELAI_COPIE,
+    delai_texte: float = DELAI_TEXTE,
 ) -> str | None:
     """Renvoie le texte sélectionné dans la fenêtre au premier plan, ou None.
 
@@ -173,18 +200,24 @@ def capturer(
     relacher()
     sauvegarde = sauvegarder()
     avant = numero_sequence()
-    copier(est_terminal(classe()))
+    fenetre = classe()  # nom technique de la classe, journalisé (jamais le titre)
+    copier(est_terminal(fenetre))
     fin = time.monotonic() + delai
     while numero_sequence() == avant:
         if time.monotonic() > fin:
-            journal.info("Aucune copie reçue : pas de sélection")
+            journal.info("Aucune copie reçue : pas de sélection (fenêtre %s)", fenetre)
             return None
         time.sleep(0.01)
-    # L'application écrit souvent plusieurs formats à la suite : laisser finir.
-    time.sleep(0.05)
     try:
-        texte = lire_texte()
+        # Le texte peut arriver bien après le début de la copie (Acrobat Reader).
+        fin = time.monotonic() + delai_texte
+        while not (texte := _texte_disponible()) and time.monotonic() < fin:
+            time.sleep(0.02)
+        if texte:
+            # D'autres formats peuvent suivre : laisser l'application finir, puis relire.
+            _attendre_le_calme(delai_texte)
+            texte = _texte_disponible() or texte
     finally:
         restaurer(sauvegarde)
-    journal.info("Sélection capturée : %d caractères", len(texte or ""))
+    journal.info("Sélection capturée : %d caractères (fenêtre %s)", len(texte or ""), fenetre)
     return texte

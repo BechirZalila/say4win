@@ -33,7 +33,8 @@ version X**.
 - Settings: `%APPDATA%\say4win\parametres.json`. Voice list cache:
   `%APPDATA%\say4win\voix.json`.
 - Logs: `%LOCALAPPDATA%\say4win\logs`. They never contain the text being read, only its
-  length, the detected languages and timings.
+  length, the detected languages, timings and the technical class name of the window it
+  was copied from (for example `AcrobatSDIWindow`, never the window title).
 - The selection is captured through the clipboard; its previous content is restored right
   after. If the Windows clipboard history (Win+V) is on, the text you had read may appear
   in it.
@@ -77,7 +78,9 @@ votre clic. Une mise à jour n'est téléchargée et installée que sur un clic 
 - Paramètres : `%APPDATA%\say4win\parametres.json`. Liste des voix en cache :
   `%APPDATA%\say4win\voix.json`.
 - Journaux : `%LOCALAPPDATA%\say4win\logs`. Ils ne contiennent jamais le texte lu,
-  seulement sa longueur, les langues détectées et des durées.
+  seulement sa longueur, les langues détectées, des durées et le nom technique de la
+  classe de la fenêtre d'où il a été copié (par exemple `AcrobatSDIWindow`, jamais le
+  titre de la fenêtre).
 - La sélection est capturée par le presse-papiers, dont le contenu précédent est restauré
   aussitôt. Si l'historique du presse-papiers de Windows (Win+V) est activé, le texte lu
   peut y apparaître.

@@ -46,6 +46,7 @@ Règles de tenue (voir aussi CLAUDE.md) :
 | 27 | 2026-12-16 | CI | Test des licences en échec sur la CI seulement | résolu |
 | 28 | 2026-12-16 | Poste | Dossier de l'application à moitié supprimé par le script de récupération | résolu |
 | 29 | 2026-12-16 | Poste | Formulaire de SignPath illisible hors navigateur | contourné |
+| 30 | 2026-12-17 | Win32 | « Aucun texte sélectionné » dans Acrobat Reader | résolu en partie |
 
 ## Trouvailles par domaine
 
@@ -56,6 +57,7 @@ Règles de tenue (voir aussi CLAUDE.md) :
 - Un raccourci Alt+touche avale la touche : l'application au premier plan ne voit qu'Alt seul et active sa barre de menu au relâchement, ce qui mange le Ctrl+C simulé. Envoyer une touche neutre (`vkE8`, comme AutoHotkey) tant qu'Alt est tenu. (#20)
 - Montrer une fenêtre sans voler le focus : `WS_EX_NOACTIVATE` et `SetWindowPos(..., SWP_NOACTIVATE)` ; un `deiconify` Tk active la fenêtre. (#17)
 
+- Une application peut signaler la copie (numéro de séquence changé) bien avant d'y écrire le texte : Acrobat Reader l'écrit jusqu'à 1,3 s plus tard. Attendre le texte lui-même, puis que le presse-papiers ne bouge plus, avant de lire et de restaurer. Mesurer avec un script qui chronomètre la copie dans la vraie application plutôt que d'ajuster des délais au hasard. (#30)
 ### Synthèse (edge-tts)
 - La liste des voix publiée est incomplète : fr-FR-DeniseNeural et fr-FR-HenriNeural n'y sont plus mais synthétisent. Ne pas rejeter une voix absente du catalogue, seulement un nom mal formé. (#5, #10)
 - La synthèse va environ trois fois plus vite que la lecture, avec 2 à 3 s de latence : un segment long après un court laisse un silence. Faire grandir les segments progressivement. (#19)
@@ -362,3 +364,15 @@ est fiable ; sinon elle est marquée « heure non relevée ». À partir de #28,
 - **À retenir** : pour lire un formulaire tiers intégré, passer directement aux captures d'écran.
 
 **Bilan** : installateur (étape 7), mises à jour (étape 8) et première publication 0.1.0 (étape 9) faits ; la signature (étape 10) est préparée et attend le dépôt de la demande par l'auteur. Un seul incident non évident sur ces étapes, signe que les règles du journal (constructions dans la CI, terminal de l'utilisateur pour l'application réelle) ont évité les pièges déjà rencontrés.
+
+## Session du 2026-12-17 : retours après 0.1.1
+
+### [2026-12-17 07:44] #30 : « Aucun texte sélectionné » dans Acrobat Reader
+- **Contexte** : après la publication de 0.1.1, l'utilisateur constate l'alerte dans la plupart des cas avec Acrobat Reader (Acrobat DC), jamais avec PDF Gear ni les autres applications.
+- **Symptôme** : dans le journal, tantôt `Sélection capturée : 0 caractères`, tantôt `Aucune copie reçue : pas de sélection`, suivis de `Signalement : selection_vide` ; l'application n'était pas journalisée.
+- **Diagnostic** : script de mesure lancé dans le terminal de l'utilisateur, qui attend qu'Acrobat (`Acrobat.exe`, classe `AcrobatSDIWindow`) soit au premier plan puis envoie 12 Ctrl+C, instantanés ou tenus 30 ms, en chronométrant le presse-papiers. Résultats : pendant environ 30 s, aucune copie du tout, quel que soit l'envoi ; ensuite une copie signalée à 156 ms dont le texte n'arrive qu'à 1 344 ms, puis des copies rapides (32 à 125 ms), y compris avec l'envoi instantané.
+- **Cause** : *certaine* pour « 0 caractères » : Acrobat change le presse-papiers puis n'écrit le texte que jusqu'à 1,3 s plus tard, alors que say4win lisait 50 ms après le premier changement. *Probable* pour « Aucune copie reçue » : Acrobat ignore Ctrl+C par moments (focus clavier hors du document), non prouvé.
+- **Pistes écartées** : vitesse de l'envoi de Ctrl+C (l'envoi instantané fonctionne) ; touches de modification encore tenues (déjà attendues).
+- **Résolution** : la capture attend le texte lui-même jusqu'à 2 s après le début de la copie, puis 100 ms de calme du presse-papiers avant de lire et de restaurer ; début de copie attendu 0,8 s au lieu de 0,4 s ; classe de la fenêtre journalisée avec chaque résultat (jamais le titre, PRIVACY.md mis à jour). Tests d'abord (texte écrit 0,6 s après le début de la copie ; classe journalisée).
+- **Statut** : résolu pour « 0 caractères » ; « Aucune copie reçue » à surveiller grâce à la classe journalisée.
+- **À retenir** : le premier changement du presse-papiers ne veut pas dire que le texte est là.

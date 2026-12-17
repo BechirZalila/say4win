@@ -274,6 +274,13 @@ Statut : **Préparée, en attente du dépôt de la demande**
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
 
+- **2026-12-17** : correction après 0.1.1, « Aucun texte sélectionné » dans Acrobat Reader
+  (journal de bord #30). Mesure dans la vraie application : le texte arrive jusqu'à 1,3 s
+  après le début de la copie. La capture attend le texte (2 s au plus) puis le calme du
+  presse-papiers, début de copie attendu 0,8 s, classe de la fenêtre journalisée
+  (PRIVACY.md et README mis à jour). Tests d'abord ; 373 tests par défaut. Contrôle dans
+  Acrobat confirmé par l'utilisateur (version lancée depuis les sources). Non publié.
+
 - **2026-12-16** : publication de 0.1.1, avec l'accord explicite de l'utilisateur.
   L'étiquette `v0.1.0` précédait l'étape 10 : son installateur n'avait ni la page de
   confidentialité ni l'option des mises à jour, exigées par SignPath Foundation pour la
