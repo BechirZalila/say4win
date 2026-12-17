@@ -48,6 +48,7 @@ Règles de tenue (voir aussi CLAUDE.md) :
 | 29 | 2026-12-16 | Poste | Formulaire de SignPath illisible hors navigateur | contourné |
 | 30 | 2026-12-17 | Win32 | « Aucun texte sélectionné » dans Acrobat Reader | résolu en partie |
 | 31 | 2026-12-17 | Poste | Vérification de mise à jour muette puis coupée | contourné |
+| 32 | 2026-12-17 | Poste | `OpenClipboard` refusé dans tous les tests de `test_selection.py` | contourné (CI) |
 
 ## Trouvailles par domaine
 
@@ -97,6 +98,7 @@ Règles de tenue (voir aussi CLAUDE.md) :
 - Kaspersky bloque certains exécutables de compilation fraîchement créés (faux positif) : construire dans la CI plutôt que de toucher à l'antivirus. (#24, #25)
 - Ne pas recloner un dépôt lourd : réutiliser le clone existant, ou passer par la CI. (#26)
 - Supprimer un dossier peut-être utilisé (application lancée) : le renommer d'abord ; un `rmtree` direct le laisse à moitié effacé. (#28)
+- Dans une session OpenCode, `OpenClipboard` est refusé en permanence (erreur 5) même sans autre application sur le presse-papiers : les 9 tests de `test_selection.py` échouent ; les lancer dans le terminal de l'utilisateur, sinon se fier à la CI. (#32)
 - Un formulaire intégré par un service tiers (HubSpot) n'apparaît ni dans une lecture de page sans navigateur ni dans le texte de la page : le lire en captures d'écran dans le navigateur intégré, sans rien remplir. (#29)
 
 ## Environnement
@@ -386,3 +388,17 @@ est fiable ; sinon elle est marquée « heure non relevée ». À partir de #28,
 - **Résolution** : `python -u`, durées affichées, délai de 5 minutes.
 - **Statut** : contourné.
 - **À retenir** : pour une commande longue, `python -u` et des étapes chronométrées ; sinon un arrêt par délai efface tout ce qui a déjà réussi.
+
+## Session du 2026-12-17 : étape 11 (installateurs Intel et ARM64)
+
+### [2026-12-17 09:05] #32 : `OpenClipboard` refusé dans tous les tests de `test_selection.py`
+- **Contexte** : étape 11, suite de tests par défaut lancée depuis OpenCode avant tout changement, puis après.
+- **Symptôme** : 9 erreurs (aucune réussite) dans `tests/test_selection.py` : `pywintypes.error: (5, 'OpenClipboard', 'Accès refusé.')` ; les 374 autres tests passent. Même résultat sur l'arbre propre (commit cdf2bd9).
+- **Diagnostic** : `win32clipboard.OpenClipboard()` seul échoue de la même façon ; `GetOpenClipboardWindow` ne trouve aucune fenêtre qui le tiendrait ; le processus est bien dans la session 1, station `WinSta0`, sous le compte de l'utilisateur.
+- **Cause** : *probable* : le processus lancé par l'outil n'a pas le droit de lire le presse-papiers (restriction d'interface du processus), comme le HKCU et le %APPDATA% virtualisés de l'entrée #14. Pas l'entrée #1 (une autre application qui tient le presse-papiers) : ici l'échec est permanent.
+- **Pistes écartées** : presse-papiers tenu par une autre application (aucune fenêtre ne le tient) ; régression du code (même échec sur l'arbre propre).
+- **Résolution** : tests `windows` de capture lancés par la CI (qui passe) ; les 374 autres tests lancés en local avec `--deselect tests/test_selection.py`.
+- **Statut** : contourné.
+- **À retenir** : dans une session OpenCode, ne pas compter sur le presse-papiers réel ; la CI est la référence pour `test_selection.py`, ou le terminal de l'utilisateur.
+
+**Bilan** : étape 11 faite : la CI construit et teste un installateur Intel et un installateur ARM64 (Windows ARM natif, installation et désinstallation réelles), publiés ensemble dans une seule *Release*. Aucun incident sur l'ARM lui-même : lingua, PyInstaller et Inno Setup ont marché du premier coup sur `windows-11-arm`. Reste à essayer la version ARM sur un PC physique.

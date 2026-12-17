@@ -9,10 +9,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 | Champ | Valeur |
 |---|---|
 | Étape en cours | Aucune |
-| Statut de l'étape | Étape 10 préparée : en attente du dépôt de la demande SignPath par l'utilisateur |
-| Dernière étape terminée | Étape 10 : signature (préparation) |
-| Prochaine action | L'utilisateur dépose la demande (`installer/signpath/DEMANDE.md`) quand say4win aura de l'usage ; ensuite réglages SignPath et première publication signée |
-| Points bloquants | Aucun |
+| Statut de l'étape | Étape 11 terminée, en attente de l'accord pour l'étiquette `v0.1.3` ; étape 10 toujours en attente du dépôt de la demande SignPath |
+| Dernière étape terminée | Étape 11 : installateurs Intel et ARM64 (version 0.1.3) |
+| Prochaine action | L'utilisateur donne ou non son accord pour poser `v0.1.3` ; la demande SignPath (`installer/signpath/DEMANDE.md`) reste à déposer quand say4win aura de l'usage |
+| Points bloquants | Aucun. Version ARM64 non essayée sur un PC ARM physique |
 | Prochaine version | Voir « À faire pour la prochaine version » (latence, progression de la mise à jour) |
 
 ## Règles de travail
@@ -271,6 +271,31 @@ Statut : **Préparée, en attente du dépôt de la demande**
 - Tests : option des mises à jour (installation neuve, fichier existant, mise à jour
   silencieuse), page de confidentialité présente, étapes de signature conditionnées.
 
+### Étape 11 : installateurs Intel et ARM64 (version 0.1.3)
+
+Statut : **Terminée, en attente de l'accord pour l'étiquette `v0.1.3`** (demandée par
+l'utilisateur le 17 décembre 2026 : un exécutable Intel et un exécutable ARM par la CI).
+
+- [x] CI : job `construction` en matrice, `windows-latest` (x64) et `windows-11-arm`
+      (arm64), Python natif de chaque architecture ; artefacts `say4win-<sha>` (Intel,
+      nom inchangé) et `say4win-<sha>-arm64` ; job `publication` qui crée une seule
+      *Release* avec les deux installateurs, une fois les deux constructions réussies.
+- [x] Noms : `say4win-X.Y.Z-setup.exe` (Intel, inchangé) et
+      `say4win-X.Y.Z-setup-arm64.exe` ; les versions 0.1.0 à 0.1.2 prennent le fichier qui
+      finit par `-setup.exe` et ne voient donc jamais l'installateur ARM.
+- [x] `say4win.iss` : `Architectures` et `NomSortie` passés par `installateur.py`
+      (`x64compatible` ou `arm64`).
+- [x] `mises_a_jour.py` : installateur choisi selon l'architecture du Python en cours ;
+      une copie ARM prend l'installateur Intel si la *Release* n'en a pas d'ARM.
+- [x] `recuperer.py --arm64` ; configuration SignPath de l'installateur étendue aux deux
+      noms.
+- [x] README et CONCEPTION.md (cible, 6.2, 6.4, décisions) ; version 0.1.3.
+- Tests : noms et choix des installateurs, commande Inno Setup par architecture, flux de
+  la CI (matrice, artefacts, publication unique), `recuperer`, en-tête PE de l'exe
+  construit (`empaquetage`) ; dans la CI ARM, installation et désinstallation réelles.
+- Limite : aucun PC ARM physique ; le raccourci, l'icône et le son de la version ARM ne
+  sont pas vérifiés (signalé dans les README).
+
 ## À faire pour la prochaine version
 
 Problèmes relevés par l'utilisateur après la publication de 0.1.2 (17 décembre 2026), à
@@ -292,6 +317,16 @@ qui reproduit le problème.
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-17** : étape 11 terminée (demandée par l'utilisateur). Une construction par
+  architecture dans la CI : `windows-latest` (Intel) et `windows-11-arm` (ARM64, Python
+  3.12 natif, lingua recompilé avec Rust sur place, Inno Setup 6.6 préinstallé), les deux
+  réussies du premier coup, tests d'installation réelle compris. Noms des
+  installateurs choisis pour que 0.1.0 à 0.1.2 ne voient jamais celui d'ARM ; la CI
+  publie une seule *Release* (job `publication`). `mises_a_jour.py`, `installateur.py`,
+  `recuperer.py --arm64` et `say4win.iss` adaptés, tests d'abord ; 374 tests par défaut
+  (hors `test_selection.py`, voir journal de bord #32). Version 0.1.3 ; l'étiquette
+  attend l'accord de l'utilisateur. Commits 971a5a6 et celui de clôture.
 
 - **2026-12-17** : publication de 0.1.2 (correction Acrobat Reader), avec l'accord
   explicite de l'utilisateur ; les copies 0.1.0 et 0.1.1 la reçoivent par la mise à jour.

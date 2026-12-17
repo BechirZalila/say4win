@@ -12,8 +12,11 @@ Press the shortcut again to stop.
 
 ## Installation
 
-1. Download `say4win-X.Y.Z-setup.exe` from the
-   [latest release](https://github.com/BechirZalila/say4win/releases/latest).
+1. Download the installer from the
+   [latest release](https://github.com/BechirZalila/say4win/releases/latest):
+   `say4win-X.Y.Z-setup.exe` for an Intel or AMD PC, `say4win-X.Y.Z-setup-arm64.exe` for a
+   Windows ARM PC (Snapdragon, for example). On an ARM PC the Intel installer also works,
+   through emulation.
 2. Run it. It installs for your account only, in `%LOCALAPPDATA%\Programs\say4win`,
    without administrator rights. The wizard follows the Windows language (French or
    English), shows the [privacy policy](PRIVACY.md) and offers three options: start
@@ -24,7 +27,10 @@ The installer and the program are **not signed yet**, so Windows SmartScreen may
 programs may also ask for confirmation. Signing is planned for a later version (see
 [Code signing policy](#code-signing-policy)).
 
-Requirements: Windows 11 (64-bit) and an Internet connection.
+Requirements: Windows 11 (64-bit, Intel/AMD or ARM64) and an Internet connection. The ARM64
+build is built and tested in GitHub's CI (real install and uninstall on a Windows ARM
+runner) but not yet on a physical ARM PC: the shortcut, tray icon and sound are unverified
+there.
 
 ## Usage
 
@@ -101,7 +107,7 @@ Full details in the [privacy policy](PRIVACY.md).
   is then an alternative.
 - Language detection works best on full sentences; a short fragment whose language is
   uncertain keeps the language of the previous sentence.
-- Windows 11 only. Not signed (see Installation).
+- Windows 11 only (Intel/AMD and ARM64). Not signed (see Installation).
 
 ## Code signing policy
 

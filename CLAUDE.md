@@ -41,6 +41,7 @@ the repository root with the virtual environment in `.venv\` (PowerShell paths):
 # Packaged app: built by CI, never on this PC (see "Builds run in CI" below)
 .venv\Scripts\python installer\recuperer.py      # CI build of HEAD -> dist\say4win
 .venv\Scripts\python installer\recuperer.py --installateur   # CI installer -> dist\installateur
+# Same for the ARM64 build (--arm64): dist\say4win-arm64, dist\installateur-arm64
 .venv\Scripts\python -m pytest -m empaquetage   # tests on dist\say4win
 ```
 
@@ -132,7 +133,12 @@ with `miniaudio`.
   registry state. Install is per user, without admin rights (Inno Setup, FR/EN).
 - Package with **PyInstaller in folder mode, not one-file**: `edge-tts` and `pystray` are
   LGPL-3.0 and must stay replaceable next to the MIT code.
-- Windows 11 only; no macOS/Linux compatibility to preserve.
+- Windows 11 only (Intel/AMD x64 and ARM64); no macOS/Linux compatibility to preserve.
+- The CI builds one app and installer per architecture (`construction` matrix: `windows-latest`
+  and `windows-11-arm`, native Python each) and a single Release (`publication` job). The x64
+  installer name `say4win-X.Y.Z-setup.exe` must never change or gain an ARM sibling that also
+  ends in `-setup.exe`: 0.1.0 to 0.1.2 pick the first asset with that suffix. ARM is
+  `say4win-X.Y.Z-setup-arm64.exe`; naming lives in `mises_a_jour.nom_installateur`.
 - Default test suite needs neither network nor sound card: `edge-tts` and audio output are
   replaced by test doubles. Real Win32 tests carry the `windows` marker; tests calling the
   Microsoft service carry `reseau` and are excluded by default.

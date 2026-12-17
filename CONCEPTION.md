@@ -2,7 +2,7 @@
 
 Statut : **validé**, décisions du 16 décembre 2026 reportées (section 10).
 
-Cible : **Windows 11** uniquement.
+Cible : **Windows 11** uniquement, sur processeur Intel/AMD (x64) et ARM64 (depuis 0.1.3).
 
 ## 1. Objectif
 
@@ -342,6 +342,13 @@ say4win/
   pour ne pas défaire un choix fait depuis le menu.
 - Désinstallation propre : programme, clé Run, et en option les paramètres.
 - Construction automatique par GitHub Actions et publication dans les *Releases*.
+- Deux architectures depuis 0.1.3, chacune construite sur son propre runner avec un Python
+  natif (`windows-latest` pour Intel, `windows-11-arm` pour ARM64) : `say4win-X.Y.Z-setup.exe`
+  (Intel, accepté aussi par Windows ARM, qui l'émule) et `say4win-X.Y.Z-setup-arm64.exe`
+  (application ARM native, `ArchitecturesAllowed=arm64`). Le nom Intel ne change pas : les
+  versions 0.1.0 à 0.1.2 prennent le fichier qui se termine par `-setup.exe` et ne doivent
+  jamais tomber sur l'installateur ARM. La *Release* est créée une seule fois, par un job
+  `publication` qui attend les deux constructions. Le même `AppId` sert aux deux.
 
 ### 6.3 Signature
 
@@ -380,6 +387,10 @@ de la fondation, la réputation SmartScreen s'acquiert ensuite au fil des télé
   `/SILENT` (barre de progression visible) et se ferme. L'installateur attend la fin du
   processus, remplace les fichiers en gardant les tâches choisies à l'installation
   (sauf « Lancer au démarrage », laissé à l'état choisi depuis le menu) et relance say4win.
+- Fichier choisi selon l'architecture du Python en cours (`platform.machine()` : une copie
+  ARM native prend `-setup-arm64.exe`, une copie Intel, même émulée sous Windows ARM, prend
+  `-setup.exe`). Une *Release* sans installateur ARM (0.1.0 à 0.1.2) donne à une copie ARM
+  l'installateur Intel.
 - En cas d'échec (réseau, empreinte fausse), notification et rien n'est installé.
 - Application lancée sans installation (dossier `dist`, ou `python -m say4win`) :
   l'entrée ouvre la page de la *Release* au lieu d'installer.
@@ -435,6 +446,6 @@ de la fondation, la réputation SmartScreen s'acquiert ensuite au fil des télé
 | lingua réduit | lingua recompilé depuis lingua-rs avec les 12 langues du menu : application de 91 Mo au lieu de 339 Mo (16 décembre 2026, section 5) |
 | Panneau de lecture | Ajouté avant l'empaquetage : pause et arrêt, bas au centre puis position mémorisée, fermeture automatique, désactivable (16 décembre 2026, section 4.6 bis) |
 | Interface | Bilingue français et anglais ; README en anglais (`README.md`) et en français (`README.fr.md`) |
-| Windows | Windows 11 uniquement |
+| Windows | Windows 11 uniquement ; Intel/AMD et ARM64 (installateur ARM natif ajouté en 0.1.3 à la demande de l'utilisateur, 17 décembre 2026, section 6.2) |
 | Signature, confidentialité à l'installation | Page de confidentialité et option « rechercher les mises à jour » dans l'assistant ; signature seulement sur étiquette, exe puis installateur ; demande SignPath préparée mais déposée plus tard, quand le projet aura de l'usage (décisions de l'utilisateur, 16 décembre 2026, section 6.3) |
 | Mises à jour et signature | Ajoutées à la demande de l'utilisateur (16 décembre 2026) : mises à jour avant la première publication, pour que les utilisateurs de 0.1.0 les reçoivent ; installation au clic après notification, désactivable. Signature par SignPath Foundation juste après 0.1.0 (section 6.3). |

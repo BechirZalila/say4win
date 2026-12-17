@@ -12,8 +12,11 @@ tunisien par défaut). Un nouvel appui arrête la lecture.
 
 ## Installation
 
-1. Télécharger `say4win-X.Y.Z-setup.exe` depuis la
-   [dernière version](https://github.com/BechirZalila/say4win/releases/latest).
+1. Télécharger l'installateur depuis la
+   [dernière version](https://github.com/BechirZalila/say4win/releases/latest) :
+   `say4win-X.Y.Z-setup.exe` pour un PC Intel ou AMD, `say4win-X.Y.Z-setup-arm64.exe` pour
+   un PC Windows ARM (Snapdragon par exemple). Sur un PC ARM, l'installateur Intel
+   fonctionne aussi, par émulation.
 2. Le lancer. L'installation se fait pour votre seul compte, dans
    `%LOCALAPPDATA%\Programs\say4win`, sans droits administrateur. L'assistant suit la
    langue de Windows (français ou anglais), affiche la
@@ -27,7 +30,10 @@ complémentaires**, puis **Exécuter quand même**. Certains antivirus peuvent a
 une confirmation. La signature est prévue pour une prochaine version (voir
 [Politique de signature](#politique-de-signature-code-signing-policy)).
 
-Configuration requise : Windows 11 (64 bits) et une connexion à Internet.
+Configuration requise : Windows 11 (64 bits, Intel/AMD ou ARM64) et une connexion à
+Internet. La version ARM64 est construite et testée dans la CI GitHub (installation et
+désinstallation réelles sur un Windows ARM), mais pas encore sur un PC ARM physique : le
+raccourci, l'icône et le son n'y sont pas vérifiés.
 
 ## Utilisation
 
@@ -109,7 +115,7 @@ Tous les détails dans la [politique de confidentialité](PRIVACY.md).
   **Lire le presse-papiers** est alors une alternative.
 - La détection de langue est plus sûre sur des phrases entières ; un fragment court dont la
   langue est incertaine garde celle de la phrase précédente.
-- Windows 11 uniquement. Non signé (voir Installation).
+- Windows 11 uniquement (Intel/AMD et ARM64). Non signé (voir Installation).
 
 ## Politique de signature (Code signing policy)
 
