@@ -70,8 +70,8 @@ default, with a notification.
 
 say4win checks the GitHub releases of this repository 30 seconds after it starts, then
 once a day. When a new version is out, a notification appears and the menu shows
-**Install version X**. Clicking it downloads the installer, checks its SHA-256 checksum,
-closes say4win, installs the new version and starts it again. Nothing is installed
+**Install version X**. Clicking it downloads the installer (a window shows the progress and
+lets you cancel), checks its SHA-256 checksum, closes say4win, installs the new version and starts it again. Nothing is installed
 without that click. Automatic checks can be turned off in **Updates**, **Check
 automatically**; **Check now** still works.
 

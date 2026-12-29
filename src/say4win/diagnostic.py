@@ -45,9 +45,11 @@ def _synthese() -> str:
 
 def _fenetres() -> str:
     import tkinter
+    from tkinter import ttk
 
     racine = tkinter.Tk()
     try:
+        ttk.Progressbar(racine)  # fenêtre de mise à jour
         return f"Tk {racine.tk.call('info', 'patchlevel')}"
     finally:
         racine.destroy()

@@ -307,3 +307,52 @@ def test_recherche_periodique():
     assert len(appels) == 3
     # Un échec automatique ne notifie rien.
     assert resultats == ["publication", "publication"]
+
+
+# Progression et annulation du téléchargement (étape 12)
+
+
+class ReponseAvecTaille(io.BytesIO):
+    def __init__(self, contenu, taille):
+        super().__init__(contenu)
+        self.headers = {} if taille is None else {"Content-Length": str(taille)}
+
+
+@pytest.mark.parametrize("taille_connue", [True, False])
+def test_telecharger_signale_la_progression(tmp_path, taille_connue):
+    contenu = b"x" * (2 * maj.TAILLE_BLOC + 10)
+    publication, reseau = publication_et_reseau(contenu, hashlib.sha256(contenu).hexdigest())
+    total = len(contenu) if taille_connue else None
+
+    def ouvrir(url):
+        reponse = reseau(url)
+        if url == publication.installateur:
+            return ReponseAvecTaille(reponse.read(), total)
+        return reponse
+
+    etapes = []
+    maj.telecharger(
+        publication, tmp_path, ouvrir=ouvrir, progression=lambda *valeurs: etapes.append(valeurs)
+    )
+    assert etapes == [
+        (0, total),
+        (maj.TAILLE_BLOC, total),
+        (2 * maj.TAILLE_BLOC, total),
+        (len(contenu), total),
+    ]
+
+
+def test_telechargement_annule_ne_laisse_pas_de_fichier(tmp_path):
+    contenu = b"x" * (5 * maj.TAILLE_BLOC)
+    publication, reseau = publication_et_reseau(contenu)
+    etapes = []
+    with pytest.raises(maj.TelechargementAnnule):
+        maj.telecharger(
+            publication,
+            tmp_path,
+            ouvrir=reseau,
+            progression=lambda recus, _total: etapes.append(recus),
+            annule=lambda: len(etapes) >= 3,
+        )
+    assert etapes[-1] == 2 * maj.TAILLE_BLOC
+    assert list(tmp_path.iterdir()) == []

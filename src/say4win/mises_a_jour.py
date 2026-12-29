@@ -35,12 +35,18 @@ PREMIERE_RECHERCHE = 30.0
 INTERVALLE = 24 * 3600.0
 DELAI_RESEAU = 20.0
 TAILLE_BLOC = 1 << 16
+DELAI_RELAIS = 2.0
+"""Attente entre le lancement de l'installateur et la fermeture de say4win."""
 
 Ouvrir = Callable[[str], BinaryIO]
 
 
 class EmpreinteInvalide(RuntimeError):
     """Installateur téléchargé différent de celui publié (ou empreinte absente)."""
+
+
+class TelechargementAnnule(Exception):
+    """Téléchargement arrêté à la demande de l'utilisateur."""
 
 
 @dataclass(frozen=True)
@@ -146,9 +152,15 @@ def telecharger(
     publication: Publication,
     dossier: Path | None = None,
     ouvrir: Ouvrir = ouvrir_url,
+    progression: Callable[[int, int | None], None] = lambda _recus, _total: None,
+    annule: Callable[[], bool] = lambda: False,
 ) -> Path:
     """Télécharge l'installateur et vérifie son empreinte ; le fichier n'est gardé que si
-    elle correspond."""
+    elle correspond.
+
+    `progression` reçoit les octets reçus et le total (None si le serveur ne l'annonce
+    pas) ; `annule` est consulté entre deux blocs.
+    """
     if not publication.installateur or not publication.empreinte:
         raise EmpreinteInvalide("installateur ou empreinte absents de la Release")
     with ouvrir(publication.empreinte) as reponse:
@@ -164,9 +176,19 @@ def telecharger(
     calcul = hashlib.sha256()
     try:
         with ouvrir(publication.installateur) as reponse, open(chemin, "wb") as fichier:
+            taille = str(getattr(reponse, "headers", {}).get("Content-Length") or "")
+            total = int(taille) if taille.isdigit() else None
+            recus = 0
+            progression(recus, total)
             while bloc := reponse.read(TAILLE_BLOC):
+                if annule():
+                    raise TelechargementAnnule
                 calcul.update(bloc)
                 fichier.write(bloc)
+                recus += len(bloc)
+                progression(recus, total)
+        if annule():
+            raise TelechargementAnnule
         if calcul.hexdigest() != attendue:
             raise EmpreinteInvalide("empreinte différente de celle publiée")
     except BaseException:
@@ -216,7 +238,7 @@ class Service:
 
     installer: Callable[[Path], None]
     rechercher: Callable[[], Publication | None] = field(default=rechercher)
-    telecharger: Callable[[Publication], Path] = field(default=telecharger)
+    telecharger: Callable[..., Path] = field(default=telecharger)
     installee: Callable[[], bool] = field(default=installee)
     ouvrir_page: Callable[[str], object] = field(default=webbrowser.open)
 

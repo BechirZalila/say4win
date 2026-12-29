@@ -321,6 +321,11 @@ class Controleur:
         self.en_fond: Callable[[Callable[[], None]], None] = lambda fonction: threading.Thread(
             target=fonction, name="mises-a-jour", daemon=True
         ).start()
+        self.creer_fenetre_maj: Callable[[str, Callable[[], None]], object] | None = None
+        """Fabrique de `progression.FenetreMiseAJour` (None : notification seulement)."""
+        self._fenetre_maj = None
+        self._annulation_maj: threading.Event | None = None
+        self._verrou_maj = threading.Lock()
         self.panneau = None
         self._appui: float | None = None
         self.statut = "pret"
@@ -467,32 +472,70 @@ class Controleur:
 
     def installer_mise_a_jour(self) -> None:
         """« Installer la version X » : arrêt de la lecture, téléchargement vérifié, puis
-        installation (say4win se ferme et l'installateur le relance)."""
-        from say4win.mises_a_jour import EmpreinteInvalide
-
+        installation (say4win se ferme et l'installateur le relance). Une fenêtre montre la
+        progression ; à défaut, une notification annonce le téléchargement."""
         publication, service = self.publication, self.mises_a_jour
         if publication is None or service is None:
             return
         if not service.installee():
             service.ouvrir_page(publication.page)
             return
+        with self._verrou_maj:
+            if self._annulation_maj is not None:
+                return  # déjà en cours : sa fenêtre est ouverte
+            self._annulation_maj = annulation = threading.Event()
         self.bascule.arreter()
-        self.bascule.signaler("maj_telechargement", version=publication.version)
+        self.en_fond(lambda: self._installer(publication, service, annulation))
 
-        def installer() -> None:
-            try:
-                chemin = service.telecharger(publication)
-            except EmpreinteInvalide as erreur:
-                journal.error("Mise à jour refusée : %s", erreur)
-                self.bascule.signaler("maj_corrompue", erreur)
-                return
-            except Exception as erreur:
-                journal.error("Téléchargement de la mise à jour impossible : %r", erreur)
-                self.bascule.signaler("maj_impossible", erreur)
-                return
+    def _installer(self, publication, service, annulation: threading.Event) -> None:
+        from say4win.mises_a_jour import EmpreinteInvalide, TelechargementAnnule
+
+        fenetre = None
+
+        def echec(code: str, erreur: Exception) -> None:
+            self.bascule.signaler(code, erreur)
+            if fenetre is not None:
+                fenetre.echouer(message(code, erreur))
+
+        ancienne, self._fenetre_maj = self._fenetre_maj, None
+        if ancienne is not None:
+            ancienne.fermer()  # échec précédent encore affiché
+        try:
+            if self.creer_fenetre_maj is not None:
+                fenetre = self.creer_fenetre_maj(publication.version, annulation.set)
+                if not fenetre.demarrer():
+                    fenetre = None
+            self._fenetre_maj = fenetre
+            if fenetre is None:
+                self.bascule.signaler("maj_telechargement", version=publication.version)
+            chemin = service.telecharger(
+                publication,
+                progression=fenetre.avancer if fenetre else lambda _recus, _total: None,
+                annule=annulation.is_set,
+            )
+            if fenetre is not None:
+                fenetre.installer()
             service.installer(chemin)
+        except TelechargementAnnule:
+            journal.info("Mise à jour annulée")
+            if fenetre is not None:
+                fenetre.fermer()
+        except EmpreinteInvalide as erreur:
+            journal.error("Mise à jour refusée : %s", erreur)
+            echec("maj_corrompue", erreur)
+        except Exception as erreur:
+            journal.error("Mise à jour impossible : %r", erreur)
+            echec("maj_impossible", erreur)
+        finally:
+            self._annulation_maj = None
 
-        self.en_fond(installer)
+    def abandonner_mise_a_jour(self) -> None:
+        """Fermeture de say4win : arrête le téléchargement et ferme la fenêtre."""
+        annulation, fenetre = self._annulation_maj, self._fenetre_maj
+        if annulation is not None:
+            annulation.set()
+        if fenetre is not None:
+            fenetre.fermer()
 
 
 SILENCIEUX = {"parametres_recharges"}
@@ -517,6 +560,7 @@ def executer(
     from say4win.lecture import SortieMiniaudio
     from say4win.panneau import Panneau, rendre_sensible_au_dpi
     from say4win.parametres import Surveillant, dossier
+    from say4win.progression import FenetreMiseAJour
     from say4win.synthese import lire
     from say4win.tray import Icone
     from say4win.voix import NOM_CACHE, catalogue
@@ -588,9 +632,17 @@ def executer(
     def installer_mise_a_jour(installateur: Path) -> None:
         # L'installateur attend la fin de ce processus (/ATTENDRE) puis relance say4win :
         # le mutex est libéré avant, pour que l'assistant ne refuse pas de s'exécuter.
+        nonlocal instance
         journal.info("Mise à jour : lancement de l'installateur, fermeture de say4win")
         instance.liberer()
-        mises_a_jour.lancer_installation(installateur)
+        try:
+            mises_a_jour.lancer_installation(installateur)
+        except OSError:
+            instance = InstanceUnique()
+            raise
+        # La fenêtre de progression reste visible pendant que l'installateur se prépare :
+        # il n'affiche la sienne qu'après la fin de ce processus.
+        time.sleep(mises_a_jour.DELAI_RELAIS)
         boucle_raccourci.arreter()
 
     controleur = Controleur(
@@ -615,6 +667,7 @@ def executer(
         mises_a_jour=mises_a_jour.Service(installer=installer_mise_a_jour),
     )
     sortie.sur_son = controleur.son_commence
+    controleur.creer_fenetre_maj = FenetreMiseAJour
     panneau = Panneau(
         sur_pause=controleur.basculer_pause,
         sur_arret=controleur.arreter,
@@ -690,5 +743,6 @@ def executer(
         panneau.detruire()
         icone.arreter()
         fond.fermer()
+        controleur.abandonner_mise_a_jour()  # en dernier : visible jusqu'au relais
         instance.liberer()
     return 0

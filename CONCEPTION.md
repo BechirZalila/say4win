@@ -84,6 +84,7 @@ src/say4win/
   synthese.py      appels edge-tts, file de segments, annulation
   lecture.py       décodage MP3 et sortie audio
   tray.py          icône et menu
+  progression.py   fenêtre de progression de la mise à jour
   parametres.py    lecture, validation et écriture du JSON
   demarrage.py     clé Run du registre
   menu.py          modèle du menu, indépendant de pystray
@@ -393,7 +394,12 @@ de la fondation, la réputation SmartScreen s'acquiert ensuite au fil des télé
   ARM native prend `-setup-arm64.exe`, une copie Intel, même émulée sous Windows ARM, prend
   `-setup.exe`). Une *Release* sans installateur ARM (0.1.0 à 0.1.2) donne à une copie ARM
   l'installateur Intel.
-- En cas d'échec (réseau, empreinte fausse), notification et rien n'est installé.
+- Du clic à l'installateur, une fenêtre montre où en est la mise à jour : pourcentage et
+  taille téléchargée avec un bouton « Annuler », puis « Installation » (sans annulation). Elle
+  reste ouverte 2 secondes après le lancement de l'installateur, qui n'affiche sa propre barre
+  qu'une fois say4win fermé. Si elle ne peut pas s'ouvrir, une notification la remplace.
+- En cas d'échec (réseau, empreinte fausse, installateur bloqué), message dans la fenêtre et
+  notification ; rien n'est installé.
 - Application lancée sans installation (dossier `dist`, ou `python -m say4win`) :
   l'entrée ouvre la page de la *Release* au lieu d'installer.
 - L'empreinte protège contre un fichier corrompu, pas contre un dépôt compromis ; la
@@ -444,6 +450,7 @@ de la fondation, la réputation SmartScreen s'acquiert ensuite au fil des télé
 | Nom | say4win (application et dépôt) |
 | Segments progressifs | Taille doublée d'un segment à l'autre après la première phrase, pour éviter un long silence sur un texte long (16 décembre 2026, section 4.3) |
 | Lecture en flux | Ajoutée après la version 0.1.3 pour réduire l'attente du premier son, dont la médiane était de 2,9 s ; prévue à l'origine hors version 1 (29 décembre 2026, sections 4.4 et 4.5) |
+| Progression de la mise à jour | Fenêtre avec pourcentage et annulation, sur le modèle de bt_speaker, à la demande de l'utilisateur (29 décembre 2026, section 6.4) |
 | Touche masque | Touche neutre envoyée tant qu'Alt est tenu, pour que la copie simulée ne se perde pas dans la barre de menu (16 décembre 2026, section 4.2) |
 | Construction par la CI | L'application (puis l'installateur) est construite seulement par GitHub Actions ; le poste ne reçoit ni PyInstaller, ni maturin, ni Inno Setup. Contrôle manuel sur l'artefact téléchargé (16 décembre 2026, section 6.1) |
 | lingua réduit | lingua recompilé depuis lingua-rs avec les 12 langues du menu : application de 91 Mo au lieu de 339 Mo (16 décembre 2026, section 5) |

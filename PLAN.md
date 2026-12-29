@@ -9,11 +9,11 @@ section « État courant » et la met à jour avant de s'arrêter.
 | Champ | Valeur |
 |---|---|
 | Étape en cours | Étape 12 : version 0.1.4 |
-| Statut de l'étape | En cours : latence corrigée (lecture en flux), à écouter par l'utilisateur ; étape 10 toujours en attente du dépôt de la demande SignPath |
+| Statut de l'étape | En cours : lecture en flux et fenêtre de mise à jour faites ; étape 10 toujours en attente du dépôt de la demande SignPath |
 | Dernière étape terminée | Étape 11 : installateurs Intel et ARM64 (version 0.1.3) |
-| Prochaine action | Écoute de la lecture en flux par l'utilisateur, puis choix du point suivant de la 0.1.4. Essai de la version ARM sur un PC ARM par l'utilisateur ou un tiers ; la demande SignPath (`installer/signpath/DEMANDE.md`) reste à déposer quand say4win aura de l'usage |
+| Prochaine action | Choix du point suivant de la 0.1.4, ou préparation de sa publication ; essai d'une vraie mise à jour. Essai de la version ARM sur un PC ARM par l'utilisateur ou un tiers ; la demande SignPath (`installer/signpath/DEMANDE.md`) reste à déposer quand say4win aura de l'usage |
 | Points bloquants | Aucun. Version ARM64 non essayée sur un PC ARM physique |
-| Prochaine version | Voir « À faire pour la prochaine version » (mise à jour silencieuse, changement de sortie audio, passages délimités) |
+| Prochaine version | Voir « À faire pour la prochaine version » (changement de sortie audio, passages délimités) |
 
 ## Règles de travail
 
@@ -308,8 +308,18 @@ commençant par la latence ; rien n'est publié sans son accord).
       l'utilisateur. Mesure sur 24 synthèses, hors capture : premier son 1,0 à 1,2 s en
       médiane selon la longueur, au lieu de 1,3 à 2,2 s ; gain médian 0,63 s.
 - [x] Délais de chaque synthèse journalisés (premiers octets, complète), sans le texte.
-- [ ] Écoute dans l'application réelle par l'utilisateur, et relevé de « Premier son » dans
-      le journal (critère 1 : 1,5 s).
+- [x] Écoute dans l'application réelle par l'utilisateur : « plus fluide ».
+- [ ] Critère 1 (1,5 s) non atteint : 2,5 et 3,1 s sur les deux lectures de cet essai, le
+      service ayant mis 1,6 à 2,1 s à envoyer ses premiers octets. Sans le flux, il aurait fallu
+      attendre 0,8 et 1,6 s de plus. Piste restante : ouvrir la connexion dès l'appui (0,3 s au
+      plus), non retenue pour l'instant.
+- [x] Fenêtre de progression de la mise à jour (`progression.py`), sur le modèle de
+      bt_speaker : pourcentage, annulation, passage à l'installateur, échec affiché. Corrigé au
+      passage : un second clic lançait un second téléchargement, et un installateur impossible
+      à lancer ne donnait aucun message.
+- [ ] Essai d'une vraie mise à jour : la fenêtre appartient à la version de départ, elle ne se
+      verra donc qu'en partant d'une 0.1.4 installée (`SAY4WIN_URL_MISES_A_JOUR` permet de
+      simuler la version suivante).
 - [ ] Autres points de la 0.1.4, à choisir par l'utilisateur dans la liste ci-dessous.
 
 ## À faire pour la prochaine version
@@ -319,11 +329,7 @@ traiter dans une étape à ouvrir avec son feu vert. Chaque correction commence 
 qui reproduit le problème.
 
 - [x] **Latence du premier son** : traitée à l'étape 12 (lecture en flux).
-- [ ] **Mise à jour silencieuse** : après le clic sur « Installer la version X », seule
-      une notification signale le téléchargement (environ 2 minutes à 290 Ko/s, journal
-      de bord #31), puis say4win disparaît jusqu'à la barre de progression de
-      l'installateur. Montrer une progression du téléchargement (par exemple dans le
-      panneau de lecture ou une petite fenêtre), avec la possibilité d'annuler.
+- [x] **Mise à jour silencieuse** : traitée à l'étape 12 (fenêtre de progression).
 - [ ] **Coupure lors du changement de la source audio** : quand on branche des écouteurs ou
       un écran HDMI, ou qu'on allume des écouteurs Bluetooth appariés au PC, au milieu d'une
       lecture, le son se coupe mais le panneau de lecture poursuit sa lecture.
@@ -345,6 +351,11 @@ qui reproduit le problème.
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-29** : étape 12, fenêtre de progression de la mise à jour demandée par
+  l'utilisateur sur le modèle de bt_speaker. Tests d'abord ; affichage réel vérifié par
+  captures avec un téléchargement simulé ; le passage à l'installateur reste à essayer sur
+  une copie installée. Lecture en flux écoutée par l'utilisateur. Non publié.
 
 - **2026-12-29** : étape 12 ouverte, latence du premier son. Mesures d'abord, puis lecture en
   flux : le son commence dès l'arrivée du début du MP3, décodé dans un fil à part. Une coupure

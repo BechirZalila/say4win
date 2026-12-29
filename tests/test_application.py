@@ -706,6 +706,7 @@ class FauxService:
         self._installee = installee
         self.echec = echec
         self.appels = []
+        self.pendant = lambda: None  # ce qui arrive pendant le téléchargement
 
     def rechercher(self):
         self.appels.append("rechercher")
@@ -713,8 +714,14 @@ class FauxService:
             raise self.resultat
         return self.resultat
 
-    def telecharger(self, publication):
+    def telecharger(self, publication, progression, annule):
         self.appels.append(("telecharger", publication.version))
+        progression(10, 100)
+        self.pendant()
+        if annule():
+            from say4win.mises_a_jour import TelechargementAnnule
+
+            raise TelechargementAnnule
         if self.echec:
             raise self.echec
         return Path(r"C:\temp\say4win-0.2.0-setup.exe")
@@ -850,3 +857,124 @@ def test_delai_du_premier_son_journalise_une_fois_par_appui(controleur, caplog):
     mesures = [r.getMessage() for r in caplog.records if "Premier son" in r.getMessage()]
     assert len(mesures) == 1
     assert re.fullmatch(r"Premier son \d+ ms après l'appui", mesures[0])
+
+
+# Fenêtre de progression de la mise à jour (étape 12)
+
+
+class FausseFenetre:
+    def __init__(self, version, sur_annulation, ouvrable=True):
+        self.version = version
+        self.annuler = sur_annulation
+        self.ouvrable = ouvrable
+        self.appels = []
+
+    def demarrer(self):
+        return self.ouvrable
+
+    def avancer(self, recus, total):
+        self.appels.append(("avancer", recus, total))
+
+    def installer(self):
+        self.appels.append("installer")
+
+    def echouer(self, texte):
+        self.appels.append(("echouer", texte))
+
+    def fermer(self):
+        self.appels.append("fermer")
+
+
+@pytest.fixture
+def avec_fenetre(avec_service):
+    controleur, service = avec_service
+    fenetres = []
+
+    def creer(version, sur_annulation):
+        fenetres.append(FausseFenetre(version, sur_annulation))
+        return fenetres[-1]
+
+    controleur.creer_fenetre_maj = creer
+    controleur.publication_trouvee(service.publication)
+    controleur.bascule.signalements.clear()
+    return controleur, service, fenetres
+
+
+def test_la_mise_a_jour_montre_sa_progression(avec_fenetre):
+    controleur, service, fenetres = avec_fenetre
+    controleur.installer_mise_a_jour()
+    assert [f.version for f in fenetres] == ["0.2.0"]
+    # Elle reste ouverte pendant le lancement de l'installateur.
+    assert fenetres[0].appels == [("avancer", 10, 100), "installer"]
+    assert service.appels[-1][0] == "installer"
+    # La fenêtre remplace la notification.
+    assert controleur.bascule.signalements.codes() == []
+
+
+def test_annuler_la_mise_a_jour_n_installe_rien(avec_fenetre):
+    controleur, service, fenetres = avec_fenetre
+    service.pendant = lambda: fenetres[0].annuler()
+    controleur.installer_mise_a_jour()
+    assert service.appels == [("telecharger", "0.2.0")]
+    assert fenetres[0].appels[-1] == "fermer"
+    assert controleur.bascule.signalements.codes() == []
+    # Annulée, elle reste proposée et peut être relancée.
+    assert controleur.etat().mise_a_jour == "0.2.0"
+    service.pendant = lambda: None
+    controleur.installer_mise_a_jour()
+    assert service.appels[-1][0] == "installer"
+
+
+def test_un_second_clic_ne_telecharge_pas_deux_fois(avec_fenetre):
+    controleur, service, fenetres = avec_fenetre
+    service.pendant = controleur.installer_mise_a_jour
+    controleur.installer_mise_a_jour()
+    assert len(fenetres) == 1
+    assert [a[0] for a in service.appels] == ["telecharger", "installer"]
+
+
+def test_un_echec_reste_affiche_dans_la_fenetre(avec_fenetre):
+    controleur, service, fenetres = avec_fenetre
+    service.echec = OSError("réseau")
+    controleur.installer_mise_a_jour()
+    nom, texte = fenetres[0].appels[-1]
+    assert nom == "echouer" and "réseau" in texte
+    assert controleur.bascule.signalements.codes() == ["maj_impossible"]
+
+
+def test_relancer_apres_un_echec_ferme_l_ancienne_fenetre(avec_fenetre):
+    controleur, service, fenetres = avec_fenetre
+    service.echec = OSError("réseau")
+    controleur.installer_mise_a_jour()
+    service.echec = None
+    controleur.installer_mise_a_jour()
+    assert fenetres[0].appels[-1] == "fermer"
+    assert fenetres[1].appels[-1] == "installer"
+
+
+def test_installateur_impossible_a_lancer(avec_fenetre):
+    controleur, service, fenetres = avec_fenetre
+
+    def refuser(_chemin):
+        raise OSError("bloqué")
+
+    service.installer = refuser
+    controleur.installer_mise_a_jour()
+    assert fenetres[0].appels[-1][0] == "echouer"
+    assert controleur.bascule.signalements.codes() == ["maj_impossible"]
+
+
+def test_sans_fenetre_la_notification_reste(avec_fenetre):
+    controleur, service, _ = avec_fenetre
+    controleur.creer_fenetre_maj = lambda v, a: FausseFenetre(v, a, ouvrable=False)
+    controleur.installer_mise_a_jour()
+    assert controleur.bascule.signalements.codes() == ["maj_telechargement"]
+    assert service.appels[-1][0] == "installer"
+
+
+def test_quitter_annule_le_telechargement(avec_fenetre):
+    controleur, service, fenetres = avec_fenetre
+    service.pendant = controleur.abandonner_mise_a_jour
+    controleur.installer_mise_a_jour()
+    assert service.appels == [("telecharger", "0.2.0")]
+    assert "fermer" in fenetres[0].appels
