@@ -324,8 +324,8 @@ commençant par la latence ; rien n'est publié sans son accord).
       miniaudio change de périphérique, et une sortie muette depuis 1 s est rouverte
       (abandon avec notification après 10 s sans aucune sortie). Vérifié sur le pilote simulé
       et sur WASAPI en provoquant l'arrêt et le redémarrage.
-- [ ] Essai réel par l'utilisateur : brancher des écouteurs, un écran HDMI, allumer un casque
-      Bluetooth pendant une lecture.
+- [x] Essai réel par l'utilisateur : la lecture continue au changement de sortie, sans
+      réouverture forcée dans le journal.
 - [ ] Autres points de la 0.1.4, à choisir par l'utilisateur dans la liste ci-dessous.
 
 ## À faire pour la prochaine version
@@ -355,6 +355,10 @@ qui reproduit le problème.
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-29** : étape 12, changement de sortie audio confirmé par l'utilisateur. Essai
+  réel de la mise à jour préparé : installateur de la CI (commit ada0458) et *Release* 0.1.99
+  simulée par un serveur local, dans `dist/essai-maj` (non versionné).
 
 - **2026-12-29** : étape 12, coupure au changement de sortie audio corrigée (journal de
   bord #35). Tests d'abord ; reste l'essai avec de vrais appareils. Non publié.
