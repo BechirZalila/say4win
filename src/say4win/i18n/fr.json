@@ -56,7 +56,7 @@
   "notif.echec_lecture": "Lecture impossible : {detail}",
   "notif.maj_a_jour": "say4win {version} est à jour.",
   "notif.maj_corrompue": "Mise à jour annulée : le fichier téléchargé ne correspond pas à celui publié.",
-  "notif.maj_disponible": "say4win {version} est disponible. Pour l'installer : menu de l'icône, « Installer la version {version} ».",
+  "notif.maj_disponible": "say4win {version} est disponible. Cliquez ici pour l'installer, ou plus tard depuis le menu de l'icône.",
   "notif.maj_echec": "Recherche des mises à jour impossible. Vérifiez la connexion à Internet.",
   "notif.maj_impossible": "Mise à jour impossible : {detail}",
   "notif.maj_telechargement": "Téléchargement de say4win {version}. say4win se fermera puis redémarrera après l'installation.",

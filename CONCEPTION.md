@@ -386,7 +386,9 @@ de la fondation, la réputation SmartScreen s'acquiert ensuite au fil des télé
   README signale que GitHub voit alors l'adresse IP. L'entrée « Rechercher maintenant »
   reste disponible.
 - Version plus récente que `__version__` : notification une seule fois par version, et
-  entrée de menu « Installer la version X ».
+  entrée de menu « Installer la version X ». Un clic sur la notification a le même effet que
+  l'entrée du menu, tant qu'aucune autre notification ne l'a remplacée (Windows ne dit pas
+  laquelle a été cliquée).
 - Au clic : arrêt de la lecture en cours, téléchargement de l'installateur de la
   *Release* dans `%TEMP%`, contrôle de son empreinte SHA-256 (fichier `.sha256` publié à
   côté par la CI), puis say4win libère son mutex, lance l'installateur en mode

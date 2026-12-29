@@ -56,7 +56,7 @@
   "notif.echec_lecture": "Cannot read aloud: {detail}",
   "notif.maj_a_jour": "say4win {version} is up to date.",
   "notif.maj_corrompue": "Update cancelled: the downloaded file does not match the published one.",
-  "notif.maj_disponible": "say4win {version} is available. To install it: tray icon menu, \"Install version {version}\".",
+  "notif.maj_disponible": "say4win {version} is available. Click here to install it, or do it later from the tray icon menu.",
   "notif.maj_echec": "Could not check for updates. Check your Internet connection.",
   "notif.maj_impossible": "Update failed: {detail}",
   "notif.maj_telechargement": "Downloading say4win {version}. say4win will close and restart after the installation.",

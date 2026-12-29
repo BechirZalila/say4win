@@ -75,7 +75,7 @@ par sa valeur par défaut, avec une notification.
 
 say4win consulte les versions publiées de ce dépôt sur GitHub 30 secondes après son
 lancement, puis une fois par jour. Quand une nouvelle version sort, une notification
-apparaît et le menu propose **Installer la version X**. Un clic télécharge
+apparaît et le menu propose **Installer la version X**. Un clic sur l'une ou l'autre télécharge
 l'installateur (une fenêtre montre la progression et permet d'annuler), vérifie son
 empreinte SHA-256, ferme say4win, installe la nouvelle version et la relance. Rien n'est installé sans ce clic. La recherche automatique se désactive
 dans **Mises à jour**, **Rechercher automatiquement** ; **Rechercher maintenant** reste

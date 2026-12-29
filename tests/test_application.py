@@ -978,3 +978,12 @@ def test_quitter_annule_le_telechargement(avec_fenetre):
     controleur.installer_mise_a_jour()
     assert service.appels == [("telecharger", "0.2.0")]
     assert "fermer" in fenetres[0].appels
+
+
+def test_seule_l_annonce_d_une_version_est_cliquable(avec_service):
+    controleur, service = avec_service
+    controleur.publication_trouvee(service.publication)
+    assert controleur.action_de_notification("maj_a_jour") is None
+    assert controleur.action_de_notification("selection_vide") is None
+    controleur.action_de_notification("maj_disponible")()
+    assert service.appels[-1][0] == "installer"

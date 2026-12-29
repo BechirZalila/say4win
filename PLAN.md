@@ -317,9 +317,13 @@ commençant par la latence ; rien n'est publié sans son accord).
       bt_speaker : pourcentage, annulation, passage à l'installateur, échec affiché. Corrigé au
       passage : un second clic lançait un second téléchargement, et un installateur impossible
       à lancer ne donnait aucun message.
-- [ ] Essai d'une vraie mise à jour : la fenêtre appartient à la version de départ, elle ne se
-      verra donc qu'en partant d'une 0.1.4 installée (`SAY4WIN_URL_MISES_A_JOUR` permet de
-      simuler la version suivante).
+- [x] Essai réel de la mise à jour par l'utilisateur, d'une copie installée vers une version
+      0.1.99 simulée : progression, installation et redémarrage. L'annulation n'apparaît pas
+      dans cet essai (vérifiée par les tests seulement). La fenêtre appartenant à la version de
+      départ, elle ne se verra pas de 0.1.3 à 0.1.4.
+- [x] Notification de nouvelle version cliquable, à la demande de l'utilisateur : le clic
+      lance la mise à jour comme l'entrée du menu.
+- [ ] Clic sur la vraie notification, à essayer par l'utilisateur.
 - [x] Changement de sortie audio pendant une lecture : la source du son est conservée quand
       miniaudio change de périphérique, et une sortie muette depuis 1 s est rouverte
       (abandon avec notification après 10 s sans aucune sortie). Vérifié sur le pilote simulé
@@ -355,6 +359,10 @@ qui reproduit le problème.
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-29** : étape 12, mise à jour réelle vers une version simulée confirmée par
+  l'utilisateur ; à sa demande, un clic sur la notification lance la mise à jour (pystray
+  ignorait ce message de Windows). Non publié.
 
 - **2026-12-29** : étape 12, changement de sortie audio confirmé par l'utilisateur. Essai
   réel de la mise à jour préparé : installateur de la CI (commit ada0458) et *Release* 0.1.99

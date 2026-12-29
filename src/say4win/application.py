@@ -470,6 +470,10 @@ class Controleur:
 
         self.en_fond(rechercher)
 
+    def action_de_notification(self, code: str) -> Callable[[], None] | None:
+        """Ce que lance un clic sur la notification `code` (None : rien)."""
+        return self.installer_mise_a_jour if code == "maj_disponible" else None
+
     def installer_mise_a_jour(self) -> None:
         """« Installer la version X » : arrêt de la lecture, téléchargement vérifié, puis
         installation (say4win se ferme et l'installateur le relance). Une fenêtre montre la
@@ -591,7 +595,7 @@ def executer(
         if console:
             print(t("app.message", message=texte), file=sys.stderr, flush=True)
         if icone is not None and code not in SILENCIEUX:
-            icone.notifier(texte)
+            icone.notifier(texte, action=controleur.action_de_notification(code))
 
     try:
         instance = InstanceUnique()

@@ -17,6 +17,8 @@ journal = logging.getLogger(__name__)
 
 COULEURS = {"pret": (47, 111, 222), "lecture": (46, 158, 91), "erreur": (192, 57, 43)}
 TAILLE = 64
+NIN_BALLOONUSERCLICK = 0x0405
+"""Message de Windows à l'icône quand l'utilisateur clique sur sa notification."""
 
 
 def image(statut: str = "pret", taille: int = TAILLE) -> Image.Image:
@@ -74,11 +76,25 @@ def vers_pystray(entrees: Sequence[Entree]) -> pystray.Menu:
     return pystray.Menu(*elements)
 
 
+class _IconePystray(pystray.Icon):
+    """Icône pystray qui signale aussi les clics sur ses notifications."""
+
+    sur_clic_notification: Callable[[], None] = staticmethod(lambda: None)
+
+    def _on_notify(self, wparam, lparam):
+        if lparam == NIN_BALLOONUSERCLICK:
+            self.sur_clic_notification()
+        else:
+            super()._on_notify(wparam, lparam)
+
+
 class Icone:
     """Icône dans son propre fil (boucle pystray)."""
 
     def __init__(self, entrees: Sequence[Entree], statut: str = "pret"):
-        self._icone = pystray.Icon("say4win", image(statut), "say4win", vers_pystray(entrees))
+        self._icone = _IconePystray("say4win", image(statut), "say4win", vers_pystray(entrees))
+        self._icone.sur_clic_notification = self._clic_notification
+        self._action: Callable[[], None] | None = None
         self._prete = threading.Event()
         self._fil = threading.Thread(target=self._executer, name="icone", daemon=True)
 
@@ -102,11 +118,28 @@ class Icone:
         self._icone.menu = vers_pystray(entrees)
         self._icone.update_menu()
 
-    def notifier(self, message: str, titre: str = "say4win") -> None:
+    def notifier(
+        self,
+        message: str,
+        titre: str = "say4win",
+        action: Callable[[], None] | None = None,
+    ) -> None:
+        """`action` est lancée par un clic sur la notification, tant qu'aucune autre ne l'a
+        remplacée (Windows ne dit pas laquelle a été cliquée)."""
+        self._action = action
         try:
             self._icone.notify(message, titre)
         except Exception:
             journal.exception("Notification impossible")
+
+    def _clic_notification(self) -> None:
+        action, self._action = self._action, None
+        if action is None:
+            return
+        try:
+            action()
+        except Exception:
+            journal.exception("Échec de l'action d'une notification")
 
     def arreter(self) -> None:
         self._icone.stop()
