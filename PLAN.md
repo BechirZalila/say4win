@@ -8,10 +8,10 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Étape 12 : version 0.1.4 |
-| Statut de l'étape | En cours : lecture en flux, fenêtre de mise à jour et changement de sortie audio faits ; étape 10 toujours en attente du dépôt de la demande SignPath |
-| Dernière étape terminée | Étape 11 : installateurs Intel et ARM64 (version 0.1.3) |
-| Prochaine action | Choix du point suivant de la 0.1.4, ou préparation de sa publication ; essai d'une vraie mise à jour. Essai de la version ARM sur un PC ARM par l'utilisateur ou un tiers ; la demande SignPath (`installer/signpath/DEMANDE.md`) reste à déposer quand say4win aura de l'usage |
+| Étape en cours | Aucune |
+| Statut de l'étape | Étape 12 terminée, 0.1.4 prête : étiquette `v0.1.4` en attente de l'accord de l'utilisateur ; étape 10 toujours en attente du dépôt de la demande SignPath |
+| Dernière étape terminée | Étape 12 : lecture en flux, mise à jour visible, sortie audio (version 0.1.4) |
+| Prochaine action | Accord de l'utilisateur pour l'étiquette `v0.1.4`. Essai de la version ARM sur un PC ARM par l'utilisateur ou un tiers ; la demande SignPath (`installer/signpath/DEMANDE.md`) reste à déposer quand say4win aura de l'usage |
 | Points bloquants | Aucun. Version ARM64 non essayée sur un PC ARM physique |
 | Prochaine version | Voir « À faire pour la prochaine version » (passages délimités) |
 
@@ -298,8 +298,8 @@ le 17 décembre 2026 : un exécutable Intel et un exécutable ARM par la CI).
 
 ### Étape 12 : version 0.1.4
 
-Statut : **En cours** (ouverte le 29 décembre 2026 avec le feu vert de l'utilisateur, en
-commençant par la latence ; rien n'est publié sans son accord).
+Statut : **Terminée, étiquette `v0.1.4` en attente de l'accord de l'utilisateur** (ouverte
+le 29 décembre 2026 avec son feu vert, en commençant par la latence).
 
 - [x] Délai décomposé : sur 94 lectures du journal, 2,9 s en médiane, dont 0,3 s de capture
       et de détection et 2,5 s de synthèse ; ouverture du son 0,04 s. Le service envoie ses
@@ -309,10 +309,11 @@ commençant par la latence ; rien n'est publié sans son accord).
       médiane selon la longueur, au lieu de 1,3 à 2,2 s ; gain médian 0,63 s.
 - [x] Délais de chaque synthèse journalisés (premiers octets, complète), sans le texte.
 - [x] Écoute dans l'application réelle par l'utilisateur : « plus fluide ».
-- [ ] Critère 1 (1,5 s) non atteint : 2,5 et 3,1 s sur les deux lectures de cet essai, le
-      service ayant mis 1,6 à 2,1 s à envoyer ses premiers octets. Sans le flux, il aurait fallu
-      attendre 0,8 et 1,6 s de plus. Piste restante : ouvrir la connexion dès l'appui (0,3 s au
-      plus), non retenue pour l'instant.
+- Limite, critère 1 (1,5 s) pas toujours atteint : 2,5 et 3,1 s sur les deux lectures du
+      premier essai, 2,0 et 1,2 s sur celles du suivant. Au premier, le service avait mis
+      1,6 à 2,1 s à envoyer ses premiers octets ; sans le flux, il aurait fallu attendre 0,8 et
+      1,6 s de plus. Piste restante : ouvrir la connexion dès l'appui (0,3 s au plus), non
+      retenue pour l'instant.
 - [x] Fenêtre de progression de la mise à jour (`progression.py`), sur le modèle de
       bt_speaker : pourcentage, annulation, passage à l'installateur, échec affiché. Corrigé au
       passage : un second clic lançait un second téléchargement, et un installateur impossible
@@ -323,14 +324,16 @@ commençant par la latence ; rien n'est publié sans son accord).
       départ, elle ne se verra pas de 0.1.3 à 0.1.4.
 - [x] Notification de nouvelle version cliquable, à la demande de l'utilisateur : le clic
       lance la mise à jour comme l'entrée du menu.
-- [ ] Clic sur la vraie notification, à essayer par l'utilisateur.
+- [x] Clic sur la vraie notification : confirmé par l'utilisateur (pas de trace de cet essai
+      dans le journal de l'application au moment de le noter).
 - [x] Changement de sortie audio pendant une lecture : la source du son est conservée quand
       miniaudio change de périphérique, et une sortie muette depuis 1 s est rouverte
       (abandon avec notification après 10 s sans aucune sortie). Vérifié sur le pilote simulé
       et sur WASAPI en provoquant l'arrêt et le redémarrage.
 - [x] Essai réel par l'utilisateur : la lecture continue au changement de sortie, sans
       réouverture forcée dans le journal.
-- [ ] Autres points de la 0.1.4, à choisir par l'utilisateur dans la liste ci-dessous.
+- [x] Version 0.1.4 et README. Les courts passages entre délimiteurs sont laissés à une version
+      suivante.
 
 ## À faire pour la prochaine version
 
@@ -359,6 +362,11 @@ qui reproduit le problème.
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-29** : étape 12 terminée, version 0.1.4 préparée à la demande de l'utilisateur
+  (lecture en flux, fenêtre et notification de mise à jour, changement de sortie audio).
+  Étiquette en attente de son accord. Commits 6e2bfdf, 860009f, ada0458, 70a3e3e et celui de
+  clôture.
 
 - **2026-12-29** : étape 12, mise à jour réelle vers une version simulée confirmée par
   l'utilisateur ; à sa demande, un clic sur la notification lance la mise à jour (pystray
