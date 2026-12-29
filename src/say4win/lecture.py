@@ -2,28 +2,76 @@
 
 import array
 import asyncio
+import contextlib
 import threading
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Generator, Iterator, Sequence
 
 import miniaudio
+
+from say4win.synthese import FluxMp3
 
 # Format de sortie d'edge-tts : 24 kHz mono.
 FREQUENCE = 24000
 CANAUX = 1
+TRAME_MP3 = 144
+"""Octets d'une trame (24 ms) du MP3 d'edge-tts, à 48 kbit/s constants."""
+AMORCE = 3 * TRAME_MP3
+"""Octets attendus et donnés d'un coup pour que le décodeur reconnaisse le MP3."""
+RESERVE = FREQUENCE * CANAUX * 3 // 10
+"""Échantillons décodés (0,3 s) attendus avant d'ouvrir le périphérique, dont le tampon
+fait 0,2 s : le son ne commence pas par un trou."""
 
 
-def decoder(mp3: bytes) -> array.array:
-    """Renvoie les échantillons 16 bits mono à 24 kHz du MP3."""
+class _Source(miniaudio.StreamableSource):
+    """Présente un `FluxMp3` au décodeur de miniaudio, qui attend les octets à venir."""
+
+    def __init__(self, flux: FluxMp3):
+        self.flux = flux
+        self.position = 0
+
+    def read(self, num_bytes: int) -> bytes:
+        # Une trame à la fois : le décodeur relit avant chaque trame, même s'il a des octets
+        # en réserve, et attendrait la suite du flux au lieu de décoder ce qu'il a déjà.
+        # Et une trame entière : coupée, elle désynchronise le décodeur.
+        if self.position < AMORCE:
+            limite = AMORCE - self.position
+        else:
+            limite = TRAME_MP3 - self.position % TRAME_MP3
+        octets = self.flux.lire(self.position, min(num_bytes, limite))
+        self.position += len(octets)
+        return octets
+
+
+def decoder_flux(flux: FluxMp3) -> Iterator[array.array]:
+    """Échantillons 16 bits mono à 24 kHz, au fur et à mesure de l'arrivée du MP3.
+
+    Bloque en attendant la suite : à parcourir dans un fil dédié.
+    """
+    if not flux.lire(0, AMORCE):
+        return
+    source = _Source(flux)  # gardée vivante : miniaudio n'en tient qu'un pointeur
     try:
-        son = miniaudio.decode(
-            mp3,
+        blocs = miniaudio.stream_any(
+            source,
+            miniaudio.FileFormat.MP3,
             output_format=miniaudio.SampleFormat.SIGNED16,
             nchannels=CANAUX,
             sample_rate=FREQUENCE,
         )
     except miniaudio.DecodeError as erreur:
         raise ValueError("MP3 illisible") from erreur
-    return son.samples
+    yield from blocs
+
+
+def decoder(mp3: bytes) -> array.array:
+    """Échantillons d'un MP3 complet."""
+    flux = FluxMp3()
+    flux.ajouter(mp3)
+    flux.terminer()
+    echantillons = array.array("h")
+    for bloc in decoder_flux(flux):
+        echantillons.extend(bloc)
+    return echantillons
 
 
 def _silence(modele: Sequence[int], nombre: int) -> Sequence[int]:
@@ -36,26 +84,34 @@ def morceaux(
     echantillons: Sequence[int],
     fini: Callable[[], None],
     en_pause: Callable[[], bool] = lambda: False,
+    complet: Callable[[], bool] = lambda: True,
 ) -> Generator[Sequence[int], int, None]:
     """Générateur attendu par miniaudio : reçoit un nombre de trames, rend les échantillons.
 
-    Pendant une pause, il rend du silence sans avancer. `fini` est appelé quand le dernier
-    morceau a été pris par le périphérique.
+    Pendant une pause, il rend du silence sans avancer ; de même quand la suite du son
+    n'est pas encore arrivée (`complet` faux, `echantillons` s'allonge). `fini` est appelé
+    quand le dernier morceau a été pris par le périphérique.
     """
     position = 0
     trames = yield b""
-    while position < len(echantillons):
-        if en_pause():
+    while True:
+        # `complet` est lu avant la longueur : les derniers échantillons ne sont pas perdus.
+        termine = complet()
+        manque = position >= len(echantillons)
+        if manque and termine:
+            break
+        if manque or en_pause():
             trames = yield _silence(echantillons, trames * CANAUX)
             continue
-        fin = position + trames * CANAUX
+        fin = min(position + trames * CANAUX, len(echantillons))
         trames = yield echantillons[position:fin]
         position = fin
     fini()
 
 
 class SortieMiniaudio:
-    """Joue un MP3 sur le périphérique par défaut ; annuler `jouer` coupe le son.
+    """Joue un flux MP3 sur le périphérique par défaut, dès que son début est arrivé ;
+    annuler `jouer` coupe le son.
 
     `pause` et `reprendre` peuvent être appelées depuis n'importe quel fil ; la pause vaut
     aussi pour les segments suivants jusqu'à la reprise. `sur_son` est appelé au début de
@@ -81,10 +137,42 @@ class SortieMiniaudio:
     def reprendre(self) -> None:
         self._pause.clear()
 
-    async def jouer(self, mp3: bytes) -> None:
-        echantillons = decoder(mp3) if mp3 else None
-        if not echantillons:
-            return
+    async def jouer(self, flux: FluxMp3) -> None:
+        boucle = asyncio.get_running_loop()
+        echantillons = array.array("h")
+        complet = threading.Event()
+        pret = asyncio.Event()
+        erreurs: list[ValueError] = []
+
+        def signaler_pret() -> None:
+            with contextlib.suppress(RuntimeError):  # boucle fermée : l'application quitte
+                boucle.call_soon_threadsafe(pret.set)
+
+        def decoder_tout() -> None:
+            try:
+                for bloc in decoder_flux(flux):
+                    echantillons.extend(bloc)
+                    if len(echantillons) >= RESERVE and not pret.is_set():
+                        signaler_pret()
+            except ValueError as erreur:
+                erreurs.append(erreur)
+            finally:
+                complet.set()
+                signaler_pret()
+
+        threading.Thread(target=decoder_tout, name="decodage", daemon=True).start()
+        try:
+            await pret.wait()
+            if erreurs:
+                raise erreurs[0]
+            if echantillons:
+                await self._jouer_echantillons(echantillons, complet.is_set)
+        finally:
+            flux.terminer()  # lecture coupée : libère le fil de décodage
+
+    async def _jouer_echantillons(
+        self, echantillons: array.array, complet: Callable[[], bool]
+    ) -> None:
         boucle = asyncio.get_running_loop()
         termine = asyncio.Event()
 
@@ -102,7 +190,7 @@ class SortieMiniaudio:
         coupe = threading.Event()
         try:
             generateur = morceaux(
-                echantillons, fini, lambda: coupe.is_set() or self._pause.is_set()
+                echantillons, fini, lambda: coupe.is_set() or self._pause.is_set(), complet
             )
             next(generateur)
             peripherique.start(generateur)

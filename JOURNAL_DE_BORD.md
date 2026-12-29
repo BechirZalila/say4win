@@ -49,6 +49,8 @@ Règles de tenue (voir aussi CLAUDE.md) :
 | 30 | 2026-12-17 | Win32 | « Aucun texte sélectionné » dans Acrobat Reader | résolu en partie |
 | 31 | 2026-12-17 | Poste | Vérification de mise à jour muette puis coupée | contourné |
 | 32 | 2026-12-17 | Poste | `OpenClipboard` refusé dans tous les tests de `test_selection.py` | contourné (CI) |
+| 33 | 2026-12-29 | Audio | Le décodage en flux attend la suite au lieu de rendre le son déjà reçu | résolu |
+| 34 | 2026-12-29 | Poste | Commande bloquée prise pour un test bloqué | résolu |
 
 ## Trouvailles par domaine
 
@@ -71,6 +73,8 @@ Règles de tenue (voir aussi CLAUDE.md) :
 
 ### Audio (miniaudio)
 - `PlaybackDevice.close()` attend le fil audio (jusqu'à environ 200 ms) : le fermer dans un fil à part pour un arrêt immédiat, et rendre du silence pour la pause. (#16)
+
+- Décodage d'un MP3 en flux : dr_mp3 relit la source avant chaque trame, même avec des octets en réserve. Lui donner une trame entière à la fois (144 octets à 48 kbit/s), après une amorce de trois trames ; une trame coupée le désynchronise. (#33)
 
 ### Interface (pystray, Tk, i18n)
 - pystray choisit les arguments d'une action d'après `co_argcount` : un enveloppant à exactement deux arguments. (#7)
@@ -99,6 +103,7 @@ Règles de tenue (voir aussi CLAUDE.md) :
 - Ne pas recloner un dépôt lourd : réutiliser le clone existant, ou passer par la CI. (#26)
 - Supprimer un dossier peut-être utilisé (application lancée) : le renommer d'abord ; un `rmtree` direct le laisse à moitié effacé. (#28)
 - Dans une session OpenCode, `OpenClipboard` est refusé en permanence (erreur 5) même sans autre application sur le presse-papiers : les 9 tests de `test_selection.py` échouent ; les lancer dans le terminal de l'utilisateur, sinon se fier à la CI. (#32)
+- Une commande Bash qui ne rend rien : vérifier d'abord qu'elle n'attend pas l'entrée standard (`cat` sans fichier), et borner les tests avec `timeout`. (#34)
 - Un formulaire intégré par un service tiers (HubSpot) n'apparaît ni dans une lecture de page sans navigateur ni dans le texte de la page : le lire en captures d'écran dans le navigateur intégré, sans rien remplir. (#29)
 
 ## Environnement
@@ -402,3 +407,27 @@ est fiable ; sinon elle est marquée « heure non relevée ». À partir de #28,
 - **À retenir** : dans une session OpenCode, ne pas compter sur le presse-papiers réel ; la CI est la référence pour `test_selection.py`, ou le terminal de l'utilisateur.
 
 **Bilan** : étape 11 faite : la CI construit et teste un installateur Intel et un installateur ARM64 (Windows ARM natif, installation et désinstallation réelles), publiés ensemble dans une seule *Release*. Aucun incident sur l'ARM lui-même : lingua, PyInstaller et Inno Setup ont marché du premier coup sur `windows-11-arm`. Reste à essayer la version ARM sur un PC physique.
+
+## Session du 2026-12-29 : étape 12 (latence du premier son)
+
+### [2026-12-29 08:40] #33 : Le décodage en flux attend la suite au lieu de rendre le son déjà reçu
+- **Contexte** : étape 12, lecture en flux avec `miniaudio.stream_any` et une source qui bloque en attendant les octets du réseau.
+- **Symptôme** : avec la moitié du MP3 reçue (0,9 s de son), aucun échantillon rendu ; puis, en lisant 144 octets à la fois sans amorce, `miniaudio.DecodeError: ('failed to init decoder', -203)` selon le découpage ; enfin, nombre d'échantillons variable quand un morceau reçu coupait une trame.
+- **Diagnostic** : scripts qui comptent les octets lus et le son rendu pour plusieurs tailles d'amorce et de lecture, avec comparaison échantillon par échantillon au décodage d'un bloc.
+- **Cause** : *certaine* pour l'attente : le décodeur relance une lecture avant chaque trame tant que sa réserve n'est pas pleine ; si une lecture lui donne tout ce qui est arrivé, la suivante bloque. *Probable* pour l'ouverture : la première lecture de 10 octets décale les suivantes et le décodeur ne voit que des trames coupées.
+- **Pistes écartées** : verrou global de Python tenu pendant l'attente (`Condition.wait_for` le libère) ; lenteur du décodage.
+- **Résolution** : amorce de trois trames, puis lectures alignées d'une trame entière. Échantillons identiques à ceux du décodage d'un bloc, sauf les 48 ms de silence d'en-tête, retirées. Tests avec quatre découpages.
+- **Statut** : résolu.
+- **À retenir** : pour un décodeur alimenté en flux, mesurer le retard entre octets donnés et son rendu, et comparer à un décodage de référence.
+
+### [2026-12-29 08:40] #34 : Commande bloquée prise pour un test bloqué
+- **Contexte** : étape 12, écriture des tests par un script Python dans l'outil Bash, suivie de pytest.
+- **Symptôme** : aucune sortie, commande passée en arrière-plan après 120 s.
+- **Diagnostic** : `git diff --stat` vide : les tests n'avaient même pas été écrits.
+- **Cause** : *certaine* : un `cat > /dev/null` resté en tête de commande attendait l'entrée standard.
+- **Pistes écartées** : test asyncio qui attend sans fin (première hypothèse, fausse).
+- **Résolution** : commande arrêtée, script relancé sans cette ligne, pytest borné par `timeout`.
+- **Statut** : résolu.
+- **À retenir** : vérifier l'effet de la première étape d'une commande avant d'accuser la dernière.
+
+**Bilan** : la latence du premier son est réduite d'environ 0,6 s en médiane par la lecture en flux ; l'essentiel du délai restant est la réponse du service. Reste l'écoute dans l'application réelle.

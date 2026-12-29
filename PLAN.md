@@ -8,12 +8,12 @@ section « État courant » et la met à jour avant de s'arrêter.
 
 | Champ | Valeur |
 |---|---|
-| Étape en cours | Aucune |
-| Statut de l'étape | Étape 11 terminée, 0.1.3 publiée ; étape 10 toujours en attente du dépôt de la demande SignPath |
+| Étape en cours | Étape 12 : version 0.1.4 |
+| Statut de l'étape | En cours : latence corrigée (lecture en flux), à écouter par l'utilisateur ; étape 10 toujours en attente du dépôt de la demande SignPath |
 | Dernière étape terminée | Étape 11 : installateurs Intel et ARM64 (version 0.1.3) |
-| Prochaine action | Essai de la version ARM sur un PC ARM par l'utilisateur ou un tiers ; la demande SignPath (`installer/signpath/DEMANDE.md`) reste à déposer quand say4win aura de l'usage |
+| Prochaine action | Écoute de la lecture en flux par l'utilisateur, puis choix du point suivant de la 0.1.4. Essai de la version ARM sur un PC ARM par l'utilisateur ou un tiers ; la demande SignPath (`installer/signpath/DEMANDE.md`) reste à déposer quand say4win aura de l'usage |
 | Points bloquants | Aucun. Version ARM64 non essayée sur un PC ARM physique |
-| Prochaine version | Voir « À faire pour la prochaine version » (latence, progression de la mise à jour) |
+| Prochaine version | Voir « À faire pour la prochaine version » (mise à jour silencieuse, changement de sortie audio, passages délimités) |
 
 ## Règles de travail
 
@@ -296,18 +296,29 @@ le 17 décembre 2026 : un exécutable Intel et un exécutable ARM par la CI).
 - Limite : aucun PC ARM physique ; le raccourci, l'icône et le son de la version ARM ne
   sont pas vérifiés (signalé dans les README).
 
+### Étape 12 : version 0.1.4
+
+Statut : **En cours** (ouverte le 29 décembre 2026 avec le feu vert de l'utilisateur, en
+commençant par la latence ; rien n'est publié sans son accord).
+
+- [x] Délai décomposé : sur 94 lectures du journal, 2,9 s en médiane, dont 0,3 s de capture
+      et de détection et 2,5 s de synthèse ; ouverture du son 0,04 s. Le service envoie ses
+      premiers octets après 0,8 à 1,7 s, puis le MP3 complet 0,2 à 1,2 s plus tard.
+- [x] Lecture en flux (`FluxMp3`, `decoder_flux`), écart à CONCEPTION.md accepté par
+      l'utilisateur. Mesure sur 24 synthèses, hors capture : premier son 1,0 à 1,2 s en
+      médiane selon la longueur, au lieu de 1,3 à 2,2 s ; gain médian 0,63 s.
+- [x] Délais de chaque synthèse journalisés (premiers octets, complète), sans le texte.
+- [ ] Écoute dans l'application réelle par l'utilisateur, et relevé de « Premier son » dans
+      le journal (critère 1 : 1,5 s).
+- [ ] Autres points de la 0.1.4, à choisir par l'utilisateur dans la liste ci-dessous.
+
 ## À faire pour la prochaine version
 
 Problèmes relevés par l'utilisateur après la publication de 0.1.2 (17 décembre 2026), à
 traiter dans une étape à ouvrir avec son feu vert. Chaque correction commence par un test
 qui reproduit le problème.
 
-- [ ] **Latence du premier son** : le journal mesure 2,8 à 4,8 s entre l'appui et le
-      premier son (« Premier son N ms après l'appui »), loin des 1,5 s du critère 1 de
-      CONCEPTION.md (validé à l'oreille à l'étape 9). Décomposer le délai (capture,
-      détection, synthèse du premier segment, décodage) avant de choisir une piste, par
-      exemple un premier segment plus court ou la lecture en flux (CONCEPTION.md, hors
-      version 1).
+- [x] **Latence du premier son** : traitée à l'étape 12 (lecture en flux).
 - [ ] **Mise à jour silencieuse** : après le clic sur « Installer la version X », seule
       une notification signale le téléchargement (environ 2 minutes à 290 Ko/s, journal
       de bord #31), puis say4win disparaît jusqu'à la barre de progression de
@@ -334,6 +345,12 @@ qui reproduit le problème.
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-29** : étape 12 ouverte, latence du premier son. Mesures d'abord, puis lecture en
+  flux : le son commence dès l'arrivée du début du MP3, décodé dans un fil à part. Une coupure
+  en cours de segment ne répète pas le son. Difficulté : le décodeur de miniaudio garde les
+  octets en réserve, il faut les lui donner trame par trame (journal de bord #33). Tests
+  d'abord ; reste l'écoute dans l'application réelle. Non publié.
 
 - **2026-12-17** : étape 11 terminée (demandée par l'utilisateur). Une construction par
   architecture dans la CI : `windows-latest` (Intel) et `windows-11-arm` (ARM64, Python

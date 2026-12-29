@@ -1,15 +1,24 @@
 import asyncio
+import threading
 import time
 from pathlib import Path
 
 import miniaudio
 import pytest
 
-from say4win.lecture import CANAUX, FREQUENCE, SortieMiniaudio, decoder, morceaux
+from say4win.lecture import CANAUX, FREQUENCE, SortieMiniaudio, decoder, decoder_flux, morceaux
+from say4win.synthese import FluxMp3
 
 # « Bonjour. » lu par fr-FR-DeniseNeural (environ 1,9 s), produit par edge-tts.
 BONJOUR = (Path(__file__).parent / "donnees" / "bonjour.mp3").read_bytes()
 DUREE_BONJOUR = 1.872
+
+
+def complet(mp3):
+    flux = FluxMp3()
+    flux.ajouter(mp3)
+    flux.terminer()
+    return flux
 
 
 def test_decoder_donne_du_24_khz_mono():
@@ -43,14 +52,14 @@ SORTIE_MUETTE = SortieMiniaudio(backends=[miniaudio.Backend.NULL])
 
 def test_jouer_dure_le_temps_du_son():
     debut = time.monotonic()
-    asyncio.run(SORTIE_MUETTE.jouer(BONJOUR))
+    asyncio.run(SORTIE_MUETTE.jouer(complet(BONJOUR)))
     duree = time.monotonic() - debut
     assert DUREE_BONJOUR - 0.1 < duree < DUREE_BONJOUR + 1.0
 
 
 def test_annuler_jouer_coupe_le_son_aussitot():
     async def scenario():
-        tache = asyncio.create_task(SORTIE_MUETTE.jouer(BONJOUR))
+        tache = asyncio.create_task(SORTIE_MUETTE.jouer(complet(BONJOUR)))
         await asyncio.sleep(0.3)
         debut = time.monotonic()
         tache.cancel()
@@ -63,7 +72,7 @@ def test_annuler_jouer_coupe_le_son_aussitot():
 
 
 def test_jouer_un_son_vide_ne_fait_rien():
-    asyncio.run(SORTIE_MUETTE.jouer(b""))
+    asyncio.run(SORTIE_MUETTE.jouer(complet(b"")))
 
 
 # Pause et premier son (étape 5 bis)
@@ -97,7 +106,7 @@ def test_la_pause_allonge_la_lecture_et_signale_le_son():
     sortie = SortieMiniaudio(backends=[miniaudio.Backend.NULL], sur_son=lambda: debuts.append(1))
 
     async def scenario():
-        tache = asyncio.create_task(sortie.jouer(BONJOUR))
+        tache = asyncio.create_task(sortie.jouer(complet(BONJOUR)))
         await asyncio.sleep(0.3)
         sortie.pause()
         assert sortie.en_pause
@@ -118,7 +127,7 @@ def test_annuler_pendant_la_pause_coupe_aussitot():
     sortie = SortieMiniaudio(backends=[miniaudio.Backend.NULL])
 
     async def scenario():
-        tache = asyncio.create_task(sortie.jouer(BONJOUR))
+        tache = asyncio.create_task(sortie.jouer(complet(BONJOUR)))
         await asyncio.sleep(0.2)
         sortie.pause()
         await asyncio.sleep(0.2)
@@ -129,3 +138,104 @@ def test_annuler_pendant_la_pause_coupe_aussitot():
         return time.monotonic() - debut
 
     assert asyncio.run(scenario()) < 0.2
+
+
+# Lecture en flux (étape 12)
+
+
+def test_le_son_commence_avant_la_fin_du_flux():
+    debuts = []
+    sortie = SortieMiniaudio(
+        backends=[miniaudio.Backend.NULL], sur_son=lambda: debuts.append(time.monotonic())
+    )
+
+    async def scenario():
+        flux = FluxMp3()
+        tache = asyncio.create_task(sortie.jouer(flux))
+        await asyncio.sleep(0.1)
+        assert debuts == []  # rien à jouer : le premier son n'est pas annoncé
+        flux.ajouter(BONJOUR[: len(BONJOUR) // 2])
+        await asyncio.sleep(0.4)
+        avant_la_fin = len(debuts)
+        flux.ajouter(BONJOUR[len(BONJOUR) // 2 :])
+        flux.terminer()
+        await tache
+        return avant_la_fin
+
+    assert asyncio.run(scenario()) == 1
+    assert len(debuts) == 1
+
+
+def test_un_flux_en_retard_rend_du_silence_puis_reprend():
+    echantillons = [1, 2]
+    etat = {"complet": False}
+    generateur = morceaux(echantillons, lambda: None, complet=lambda: etat["complet"])
+    next(generateur)
+    assert generateur.send(2) == [1, 2]
+    assert generateur.send(2) == [0, 0]
+    echantillons.extend([3, 4])
+    assert generateur.send(2) == [3, 4]
+    etat["complet"] = True
+    with pytest.raises(StopIteration):
+        generateur.send(2)
+
+
+def test_annuler_pendant_l_attente_du_flux_libere_le_decodage():
+    async def scenario():
+        tache = asyncio.create_task(SORTIE_MUETTE.jouer(FluxMp3()))
+        await asyncio.sleep(0.1)
+        debut = time.monotonic()
+        tache.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await tache
+        return time.monotonic() - debut
+
+    assert asyncio.run(scenario()) < 0.2
+    fin = time.monotonic() + 2
+    while any(fil.name == "decodage" for fil in threading.enumerate()):
+        assert time.monotonic() < fin, "le fil de décodage attend toujours"
+        time.sleep(0.01)
+
+
+def test_un_flux_illisible_est_une_erreur():
+    with pytest.raises(ValueError):
+        asyncio.run(SORTIE_MUETTE.jouer(complet(b"ceci n'est pas un mp3")))
+
+
+@pytest.mark.parametrize("pas", [100, 720, 5000, len(BONJOUR)])
+def test_le_decodage_au_fil_du_flux_est_fidele(pas):
+    """Mêmes échantillons que le décodage d'un bloc, sans perte à la fin, quel que soit le
+    découpage. Seules les deux trames de silence d'en-tête (48 ms) sont retirées."""
+    reference = miniaudio.decode(BONJOUR, nchannels=CANAUX, sample_rate=FREQUENCE).samples
+    flux = FluxMp3()
+
+    def remplir():
+        for debut in range(0, len(BONJOUR), pas):
+            flux.ajouter(BONJOUR[debut : debut + pas])
+            time.sleep(0.001)
+        flux.terminer()
+
+    threading.Thread(target=remplir).start()
+    obtenus = [echantillon for bloc in decoder_flux(flux) for echantillon in bloc]
+    assert len(obtenus) == len(reference) - 1152
+    # Les toutes premières trames dépendent du point d'entrée du décodeur.
+    assert obtenus[3000:] == list(reference[3000 + 1152 :])
+
+
+def test_le_decodage_n_attend_pas_la_suite_du_flux():
+    """Le décodeur ne garde pas en réserve ce qui est déjà arrivé."""
+    flux = FluxMp3()
+    flux.ajouter(BONJOUR[:4320])  # 30 trames, 0,72 s
+    echantillons = []
+
+    def decoder_blocs():
+        for bloc in decoder_flux(flux):
+            echantillons.extend(bloc)
+
+    fil = threading.Thread(target=decoder_blocs)
+    fil.start()
+    time.sleep(0.3)
+    avant = len(echantillons)
+    flux.terminer()
+    fil.join(2)
+    assert avant / FREQUENCE > 0.5

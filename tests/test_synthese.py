@@ -86,13 +86,17 @@ def test_le_texte_lu_n_apparait_pas_dans_le_journal(caplog):
 
 class FausseSortie:
     def __init__(self, bloquer=False):
-        self.jouees = []
+        self.flux = []
         self.bloquer = bloquer
         self.commence = asyncio.Event()
         self.interrompue = False
 
-    async def jouer(self, mp3):
-        self.jouees.append(mp3)
+    @property
+    def jouees(self):
+        return [bytes(flux.octets) for flux in self.flux]
+
+    async def jouer(self, flux):
+        self.flux.append(flux)
         self.commence.set()
         if self.bloquer:
             try:
@@ -102,8 +106,8 @@ class FausseSortie:
                 raise
 
 
-async def synthese_immediate(texte, voix, debit):
-    return f"{voix}:{texte}".encode()
+async def synthese_immediate(texte, voix, debit, recevoir):
+    recevoir(f"{voix}:{texte}".encode())
 
 
 def test_lire_joue_les_segments_dans_l_ordre():
@@ -118,9 +122,9 @@ def test_lire_ne_synthetise_que_deux_segments_d_avance():
         sortie = FausseSortie(bloquer=True)
         demandes = []
 
-        async def noter(texte, voix, debit):
+        async def noter(texte, voix, debit, recevoir):
             demandes.append(texte)
-            return texte.encode()
+            recevoir(texte.encode())
 
         segments = [(str(i), "v") for i in range(6)]
         tache = asyncio.create_task(lire(segments, sortie, synthetiseur=noter))
@@ -141,7 +145,7 @@ def test_annuler_pendant_la_synthese_ne_joue_rien():
         sortie = FausseSortie()
         commencee = asyncio.Event()
 
-        async def lente(texte, voix, debit):
+        async def lente(texte, voix, debit, recevoir):
             commencee.set()
             await asyncio.Event().wait()
 
@@ -152,7 +156,8 @@ def test_annuler_pendant_la_synthese_ne_joue_rien():
             await tache
         return sortie
 
-    assert asyncio.run(scenario()).jouees == []
+    # La sortie attend un flux resté vide : aucun octet n'a été joué.
+    assert b"".join(asyncio.run(scenario()).jouees) == b""
 
 
 def test_annuler_pendant_la_lecture_coupe_le_son():
@@ -172,7 +177,7 @@ def test_annuler_pendant_la_lecture_coupe_le_son():
 
 
 def test_un_echec_de_synthese_remonte_tel_quel():
-    async def en_echec(texte, voix, debit):
+    async def en_echec(texte, voix, debit, recevoir):
         raise ErreurSynthese("pas de réseau")
 
     with pytest.raises(ErreurSynthese, match="pas de réseau"):
@@ -182,3 +187,65 @@ def test_un_echec_de_synthese_remonte_tel_quel():
 def test_avance_nulle_refusee():
     with pytest.raises(ValueError):
         asyncio.run(lire([], FausseSortie(), synthetiseur=synthese_immediate, avance=0))
+
+
+# Lecture en flux (étape 12) : le son commence avant la fin de la synthèse
+
+
+def test_la_lecture_commence_avant_la_fin_de_la_synthese():
+    async def scenario():
+        sortie = FausseSortie()
+        suite = asyncio.Event()
+
+        async def progressive(texte, voix, debit, recevoir):
+            recevoir(b"debut")
+            await suite.wait()
+            recevoir(b"+fin")
+
+        tache = asyncio.create_task(lire([("x", "v")], sortie, synthetiseur=progressive))
+        await asyncio.wait_for(sortie.commence.wait(), 1)
+        while not sortie.jouees[0]:
+            await asyncio.sleep(0)
+        avant = sortie.jouees[0]
+        suite.set()
+        await tache
+        return avant, sortie.jouees[0]
+
+    assert asyncio.run(scenario()) == (b"debut", b"debut+fin")
+
+
+def test_synthese_transmet_les_morceaux_des_leur_arrivee():
+    recus = []
+    faux = FauxCommunicate([[b"ID3", b"abc"]])
+    asyncio.run(synthetiser("x", "v", recevoir=recus.append, communicate=faux))
+    assert recus == [b"ID3", b"abc"]
+
+
+def test_une_coupure_en_cours_de_flux_ne_repete_pas_le_son():
+    class Coupure(_Flux):
+        async def stream(self):
+            yield {"type": "audio", "data": b"abcd"}
+            raise ConnectionError("coupure")
+
+    issues = [Coupure(None), _Flux([b"abc", b"def", b"gh"])]
+    recus = []
+    mp3 = asyncio.run(
+        synthetiser(
+            "x",
+            "v",
+            recevoir=recus.append,
+            communicate=lambda *_, **__: issues.pop(0),
+            dormir=ne_pas_dormir,
+        )
+    )
+    # La nouvelle tentative reprend après les octets déjà transmis.
+    assert b"".join(recus) == b"abcdefgh"
+    assert mp3 == b"abcdefgh"
+
+
+def test_les_delais_de_synthese_sont_journalises_sans_le_texte(caplog):
+    caplog.set_level("INFO")
+    faux = FauxCommunicate([[b"ok"]])
+    asyncio.run(synthetiser("Texte confidentiel", "v", communicate=faux))
+    assert "Synthèse de 18 caractères : premiers octets" in caplog.text
+    assert "confidentiel" not in caplog.text

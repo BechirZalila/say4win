@@ -75,14 +75,14 @@ def test_aucun_texte_lu_dans_les_journaux(journal):
     """Test de non-fuite : capture, segmentation, synthèse ratée puis réussie, arrêt."""
     echecs = {"restants": 1}
 
-    async def synthetiseur(texte, voix, debit):
+    async def synthetiseur(texte, voix, debit, recevoir):
         logging.getLogger("say4win.synthese").warning(
             "Échec de synthèse (voix %s, %d caractères)", voix, len(texte)
         )
         if echecs["restants"]:
             echecs["restants"] -= 1
             raise ErreurSynthese("synthèse impossible avec la voix " + voix, voix)
-        return b"mp3"
+        recevoir(b"mp3")
 
     reglages = reglages_depuis(Parametres())
     fond = BoucleDeFond()

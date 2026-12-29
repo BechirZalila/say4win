@@ -38,7 +38,6 @@ bibliothèque `edge-tts`.
 ### Hors version 1 (pistes pour la suite)
 
 - Capture par UI Automation, sans passer par le presse-papiers.
-- Lecture en flux à l'intérieur d'un segment (premier son plus rapide sur les longs paragraphes).
 - Repli hors ligne sur les voix OneCore de Windows quand le réseau manque.
 - Fenêtre de paramètres complète (changement du raccourci à la souris, écoute d'essai des voix).
 - Surlignage du passage lu, pause et reprise, lecture du presse-papiers sans sélection.
@@ -184,14 +183,17 @@ Langue de repli quand rien n'est détecté : la première de la liste.
 - Au plus deux segments synthétisés d'avance, pour ne pas solliciter le service inutilement
   quand l'utilisateur arrête la lecture.
 - Échec réseau : deux nouvelles tentatives (attente 0,5 s puis 1 s), puis notification.
+  Après une coupure en cours de segment, la nouvelle tentative reprend après les octets déjà
+  transmis : le début n'est pas répété.
 - Débit réglable de -50 % à +100 % (réglage global en version 1).
 
 ### 4.5 Lecture audio
 
 - Décodage MP3 en mémoire et sortie sur le périphérique par défaut avec **pyminiaudio**
   (licence MIT, roues précompilées pour Windows, pas de dépendance à ffmpeg).
-- Chaque segment est lu dès que sa synthèse est complète ; l'arrêt coupe le flux
-  immédiatement.
+- Lecture en flux : chaque segment est lu dès l'arrivée de son début (0,3 s de son décodé),
+  sans attendre la fin de sa synthèse. Un fil de décodage par segment ; si le réseau prend du
+  retard, du silence en attendant la suite. L'arrêt coupe le son immédiatement.
 
 ### 4.6 Icône et menu
 
@@ -441,6 +443,7 @@ de la fondation, la réputation SmartScreen s'acquiert ensuite au fil des télé
 | Langues et voix par défaut | fr-FR, en-US et ar-TN, langues et voix modifiables dans les paramètres |
 | Nom | say4win (application et dépôt) |
 | Segments progressifs | Taille doublée d'un segment à l'autre après la première phrase, pour éviter un long silence sur un texte long (16 décembre 2026, section 4.3) |
+| Lecture en flux | Ajoutée après la version 0.1.3 pour réduire l'attente du premier son, dont la médiane était de 2,9 s ; prévue à l'origine hors version 1 (29 décembre 2026, sections 4.4 et 4.5) |
 | Touche masque | Touche neutre envoyée tant qu'Alt est tenu, pour que la copie simulée ne se perde pas dans la barre de menu (16 décembre 2026, section 4.2) |
 | Construction par la CI | L'application (puis l'installateur) est construite seulement par GitHub Actions ; le poste ne reçoit ni PyInstaller, ni maturin, ni Inno Setup. Contrôle manuel sur l'artefact téléchargé (16 décembre 2026, section 6.1) |
 | lingua réduit | lingua recompilé depuis lingua-rs avec les 12 langues du menu : application de 91 Mo au lieu de 339 Mo (16 décembre 2026, section 5) |
