@@ -195,6 +195,9 @@ Langue de repli quand rien n'est détecté : la première de la liste.
 - Lecture en flux : chaque segment est lu dès l'arrivée de son début (0,3 s de son décodé),
   sans attendre la fin de sa synthèse. Un fil de décodage par segment ; si le réseau prend du
   retard, du silence en attendant la suite. L'arrêt coupe le son immédiatement.
+- Changement de sortie par défaut (écouteurs, écran HDMI, Bluetooth) pendant une lecture : le
+  son continue sur la nouvelle sortie. Une sortie muette depuis une seconde est rouverte ;
+  sans aucune sortie pendant 10 secondes, la lecture s'arrête avec une notification.
 
 ### 4.6 Icône et menu
 

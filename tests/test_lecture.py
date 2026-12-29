@@ -239,3 +239,86 @@ def test_le_decodage_n_attend_pas_la_suite_du_flux():
     flux.terminer()
     fil.join(2)
     assert avant / FREQUENCE > 0.5
+
+
+# Changement de sortie audio pendant la lecture (étape 12)
+
+
+@pytest.fixture
+def peripheriques(monkeypatch):
+    """Périphériques démarrés pendant le test, dans l'ordre."""
+    demarres = []
+    demarrer = miniaudio.PlaybackDevice.start
+
+    def noter(self, generateur):
+        demarres.append(self)
+        demarrer(self, generateur)
+
+    monkeypatch.setattr(miniaudio.PlaybackDevice, "start", noter)
+    return demarres
+
+
+def jouer_et_perturber(perturber, delai=DUREE_BONJOUR + 4):
+    """Durée de la lecture de BONJOUR, `perturber` étant appelé au bout de 0,5 s."""
+
+    async def scenario():
+        debut = time.monotonic()
+        tache = asyncio.create_task(
+            SortieMiniaudio(backends=[miniaudio.Backend.NULL]).jouer(complet(BONJOUR))
+        )
+        await asyncio.sleep(0.5)
+        await asyncio.to_thread(perturber)
+        await asyncio.wait_for(tache, delai)
+        return time.monotonic() - debut
+
+    return asyncio.run(scenario())
+
+
+def test_la_lecture_continue_quand_la_sortie_change(peripheriques):
+    """Windows change de sortie par défaut : miniaudio arrête le périphérique, l'oriente
+    vers la nouvelle sortie et le redémarre lui-même."""
+
+    def changer():
+        miniaudio.lib.ma_device_stop(peripheriques[0]._device)
+        miniaudio.lib.ma_device_start(peripheriques[0]._device)
+
+    duree = jouer_et_perturber(changer)
+    assert DUREE_BONJOUR - 0.5 < duree < DUREE_BONJOUR + 1.5
+    assert len(peripheriques) == 1
+
+
+def test_une_sortie_muette_est_rouverte(peripheriques):
+    """Sortie débranchée sans que miniaudio ne la redémarre : la lecture reprend où elle en
+    était sur un nouveau périphérique."""
+    duree = jouer_et_perturber(lambda: miniaudio.lib.ma_device_stop(peripheriques[0]._device))
+    assert len(peripheriques) == 2
+    assert duree > DUREE_BONJOUR  # la suite est jouée, pas sautée
+
+
+def test_sans_aucune_sortie_la_lecture_echoue(peripheriques, monkeypatch):
+    monkeypatch.setattr("say4win.lecture.ATTENTE_SORTIE", 1.0)
+
+    def tout_debrancher():
+        def refuser(*_args, **_options):
+            raise miniaudio.MiniaudioError("aucun périphérique")
+
+        monkeypatch.setattr("say4win.lecture.Peripherique", refuser)
+        miniaudio.lib.ma_device_stop(peripheriques[0]._device)
+
+    with pytest.raises(miniaudio.MiniaudioError):
+        jouer_et_perturber(tout_debrancher)
+
+
+def test_une_longue_pause_ne_rouvre_pas_la_sortie(peripheriques):
+    sortie = SortieMiniaudio(backends=[miniaudio.Backend.NULL])
+
+    async def scenario():
+        tache = asyncio.create_task(sortie.jouer(complet(BONJOUR)))
+        await asyncio.sleep(0.2)
+        sortie.pause()
+        await asyncio.sleep(2)
+        sortie.reprendre()
+        await tache
+
+    asyncio.run(scenario())
+    assert len(peripheriques) == 1

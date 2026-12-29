@@ -3,12 +3,16 @@
 import array
 import asyncio
 import contextlib
+import logging
 import threading
+import time
 from collections.abc import Callable, Generator, Iterator, Sequence
 
 import miniaudio
 
 from say4win.synthese import FluxMp3
+
+journal = logging.getLogger(__name__)
 
 # Format de sortie d'edge-tts : 24 kHz mono.
 FREQUENCE = 24000
@@ -20,6 +24,11 @@ AMORCE = 3 * TRAME_MP3
 RESERVE = FREQUENCE * CANAUX * 3 // 10
 """Échantillons décodés (0,3 s) attendus avant d'ouvrir le périphérique, dont le tampon
 fait 0,2 s : le son ne commence pas par un trou."""
+SILENCE_MAX = 1.0
+"""Un périphérique qui ne demande plus rien depuis ce temps est remplacé : il réclame sinon
+des échantillons plusieurs fois par seconde, même en pause."""
+ATTENTE_SORTIE = 10.0
+"""Temps laissé à une sortie audio pour réapparaître avant d'abandonner la lecture."""
 
 
 class _Source(miniaudio.StreamableSource):
@@ -109,6 +118,37 @@ def morceaux(
     fini()
 
 
+class Peripherique(miniaudio.PlaybackDevice):
+    """Périphérique par défaut, qui survit à un changement de sortie de Windows.
+
+    Quand la sortie par défaut change, miniaudio arrête le périphérique, l'oriente vers la
+    nouvelle et le redémarre. L'enveloppe Python oublie la source du son à l'arrêt : le
+    périphérique repartait muet et la lecture ne finissait jamais.
+    """
+
+    def __init__(self, backends: list[miniaudio.Backend] | None):
+        super().__init__(
+            output_format=miniaudio.SampleFormat.SIGNED16,
+            nchannels=CANAUX,
+            sample_rate=FREQUENCE,
+            backends=backends,
+            app_name="say4win",
+        )
+        self.dernier_appel = time.monotonic()
+
+    def _stop_callback(self, device) -> None:
+        """Garde `callback_generator` ; `stop` et `close` l'effacent eux-mêmes."""
+
+    def _data_callback(self, device, output, input, framecount: int) -> None:
+        self.dernier_appel = time.monotonic()
+        super()._data_callback(device, output, input, framecount)
+
+    def fermer_a_part(self) -> None:
+        """Ferme sans attendre le fil audio (jusqu'à 200 ms, ou plus s'il est bloqué)."""
+        self.callback_generator = None
+        threading.Thread(target=self.close, name="fermeture-audio").start()
+
+
 class SortieMiniaudio:
     """Joue un flux MP3 sur le périphérique par défaut, dès que son début est arrivé ;
     annuler `jouer` coupe le son.
@@ -180,33 +220,56 @@ class SortieMiniaudio:
             # Appelé depuis le fil audio de miniaudio.
             boucle.call_soon_threadsafe(termine.set)
 
-        peripherique = miniaudio.PlaybackDevice(
-            output_format=miniaudio.SampleFormat.SIGNED16,
-            nchannels=CANAUX,
-            sample_rate=FREQUENCE,
-            backends=self.backends,
-            app_name="say4win",
-        )
         coupe = threading.Event()
+        generateur = morceaux(
+            echantillons, fini, lambda: coupe.is_set() or self._pause.is_set(), complet
+        )
+        next(generateur)
+        peripherique = None
         try:
-            generateur = morceaux(
-                echantillons, fini, lambda: coupe.is_set() or self._pause.is_set(), complet
-            )
-            next(generateur)
-            peripherique.start(generateur)
+            peripherique = self._ouvrir(generateur)
             self.sur_son()
-            await termine.wait()
+            while not termine.is_set():
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(termine.wait(), SILENCE_MAX / 4)
+                    break
+                if time.monotonic() - peripherique.dernier_appel > SILENCE_MAX:
+                    journal.warning("Sortie audio muette : réouverture")
+                    muet, peripherique = peripherique, None
+                    muet.fermer_a_part()
+                    peripherique = await self._rouvrir(generateur)
             # Le dernier morceau est encore dans le tampon du périphérique.
             await asyncio.sleep(peripherique.buffersize_msec / 1000)
         except asyncio.CancelledError:
             # Arrêt : silence dès le prochain tampon, et fermeture du périphérique dans un
-            # fil à part (elle attend le fil audio, jusqu'à 200 ms), pour rendre la main
-            # tout de suite.
+            # fil à part, pour rendre la main tout de suite.
             coupe.set()
-            threading.Thread(target=peripherique.close, name="fermeture-audio").start()
+            if peripherique is not None:
+                peripherique.fermer_a_part()
             raise
         except BaseException:
-            peripherique.close()
+            if peripherique is not None:
+                peripherique.close()
             raise
         else:
             peripherique.close()
+
+    def _ouvrir(self, generateur: Generator[Sequence[int], int, None]) -> Peripherique:
+        peripherique = Peripherique(self.backends)
+        try:
+            peripherique.start(generateur)
+        except BaseException:
+            peripherique.close()
+            raise
+        return peripherique
+
+    async def _rouvrir(self, generateur: Generator[Sequence[int], int, None]) -> Peripherique:
+        """Nouveau périphérique par défaut, qui reprend là où l'ancien s'est arrêté."""
+        fin = time.monotonic() + ATTENTE_SORTIE
+        while True:
+            try:
+                return self._ouvrir(generateur)
+            except miniaudio.MiniaudioError:
+                if time.monotonic() > fin:
+                    raise
+            await asyncio.sleep(0.5)

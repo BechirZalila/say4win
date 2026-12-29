@@ -9,11 +9,11 @@ section « État courant » et la met à jour avant de s'arrêter.
 | Champ | Valeur |
 |---|---|
 | Étape en cours | Étape 12 : version 0.1.4 |
-| Statut de l'étape | En cours : lecture en flux et fenêtre de mise à jour faites ; étape 10 toujours en attente du dépôt de la demande SignPath |
+| Statut de l'étape | En cours : lecture en flux, fenêtre de mise à jour et changement de sortie audio faits ; étape 10 toujours en attente du dépôt de la demande SignPath |
 | Dernière étape terminée | Étape 11 : installateurs Intel et ARM64 (version 0.1.3) |
 | Prochaine action | Choix du point suivant de la 0.1.4, ou préparation de sa publication ; essai d'une vraie mise à jour. Essai de la version ARM sur un PC ARM par l'utilisateur ou un tiers ; la demande SignPath (`installer/signpath/DEMANDE.md`) reste à déposer quand say4win aura de l'usage |
 | Points bloquants | Aucun. Version ARM64 non essayée sur un PC ARM physique |
-| Prochaine version | Voir « À faire pour la prochaine version » (changement de sortie audio, passages délimités) |
+| Prochaine version | Voir « À faire pour la prochaine version » (passages délimités) |
 
 ## Règles de travail
 
@@ -320,6 +320,12 @@ commençant par la latence ; rien n'est publié sans son accord).
 - [ ] Essai d'une vraie mise à jour : la fenêtre appartient à la version de départ, elle ne se
       verra donc qu'en partant d'une 0.1.4 installée (`SAY4WIN_URL_MISES_A_JOUR` permet de
       simuler la version suivante).
+- [x] Changement de sortie audio pendant une lecture : la source du son est conservée quand
+      miniaudio change de périphérique, et une sortie muette depuis 1 s est rouverte
+      (abandon avec notification après 10 s sans aucune sortie). Vérifié sur le pilote simulé
+      et sur WASAPI en provoquant l'arrêt et le redémarrage.
+- [ ] Essai réel par l'utilisateur : brancher des écouteurs, un écran HDMI, allumer un casque
+      Bluetooth pendant une lecture.
 - [ ] Autres points de la 0.1.4, à choisir par l'utilisateur dans la liste ci-dessous.
 
 ## À faire pour la prochaine version
@@ -330,9 +336,7 @@ qui reproduit le problème.
 
 - [x] **Latence du premier son** : traitée à l'étape 12 (lecture en flux).
 - [x] **Mise à jour silencieuse** : traitée à l'étape 12 (fenêtre de progression).
-- [ ] **Coupure lors du changement de la source audio** : quand on branche des écouteurs ou
-      un écran HDMI, ou qu'on allume des écouteurs Bluetooth appariés au PC, au milieu d'une
-      lecture, le son se coupe mais le panneau de lecture poursuit sa lecture.
+- [x] **Coupure lors du changement de la source audio** : traitée à l'étape 12.
 - [ ] **Courts passages entre délimiteurs dans une autre langue** : pour une phrase de la
       forme `(court texte en langue 1) « long texte en langue 2 »`, ou un court passage
       entouré de guillemets, parenthèses, crochets, etc. suivi d'un long texte dans une autre
@@ -351,6 +355,9 @@ qui reproduit le problème.
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-29** : étape 12, coupure au changement de sortie audio corrigée (journal de
+  bord #35). Tests d'abord ; reste l'essai avec de vrais appareils. Non publié.
 
 - **2026-12-29** : étape 12, fenêtre de progression de la mise à jour demandée par
   l'utilisateur sur le modèle de bt_speaker. Tests d'abord ; affichage réel vérifié par

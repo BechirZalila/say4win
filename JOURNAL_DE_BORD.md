@@ -51,6 +51,7 @@ Règles de tenue (voir aussi CLAUDE.md) :
 | 32 | 2026-12-17 | Poste | `OpenClipboard` refusé dans tous les tests de `test_selection.py` | contourné (CI) |
 | 33 | 2026-12-29 | Audio | Le décodage en flux attend la suite au lieu de rendre le son déjà reçu | résolu |
 | 34 | 2026-12-29 | Poste | Commande bloquée prise pour un test bloqué | résolu |
+| 35 | 2026-12-29 | Audio | Son coupé au changement de sortie, panneau toujours en lecture | résolu |
 
 ## Trouvailles par domaine
 
@@ -74,6 +75,7 @@ Règles de tenue (voir aussi CLAUDE.md) :
 ### Audio (miniaudio)
 - `PlaybackDevice.close()` attend le fil audio (jusqu'à environ 200 ms) : le fermer dans un fil à part pour un arrêt immédiat, et rendre du silence pour la pause. (#16)
 
+- pyminiaudio oublie le générateur de son à chaque arrêt du périphérique, y compris quand miniaudio l'arrête puis le redémarre lui-même pour changer de sortie : redéfinir `_stop_callback`, et surveiller la date du dernier appel. `ma_device_stop` puis `ma_device_start` sur le pilote NULL reproduisent le cas sans matériel. (#35)
 - Décodage d'un MP3 en flux : dr_mp3 relit la source avant chaque trame, même avec des octets en réserve. Lui donner une trame entière à la fois (144 octets à 48 kbit/s), après une amorce de trois trames ; une trame coupée le désynchronise. (#33)
 
 ### Interface (pystray, Tk, i18n)
@@ -431,3 +433,15 @@ est fiable ; sinon elle est marquée « heure non relevée ». À partir de #28,
 - **À retenir** : vérifier l'effet de la première étape d'une commande avant d'accuser la dernière.
 
 **Bilan** : la latence du premier son est réduite d'environ 0,6 s en médiane par la lecture en flux ; l'essentiel du délai restant est la réponse du service. Reste l'écoute dans l'application réelle.
+
+### [2026-12-29 09:03] #35 : Son coupé au changement de sortie, panneau toujours en lecture
+- **Contexte** : étape 12, défaut relevé par l'utilisateur après 0.1.2 : écouteurs branchés, écran HDMI ou casque Bluetooth allumé pendant une lecture.
+- **Symptôme** : le son se coupe, le panneau reste en lecture, aucune erreur dans le journal de l'application.
+- **Diagnostic** : lecture du code de pyminiaudio : `_stop_callback` met `callback_generator` à `None`. Test qui appelle `ma_device_stop` puis `ma_device_start` pendant une lecture sur le pilote NULL : la lecture ne finit jamais (`TimeoutError`).
+- **Cause** : *certaine* pour le mécanisme (reproduit) : après un arrêt suivi d'un redémarrage, le périphérique joue du silence et la fin du son n'est jamais signalée. *Probable* que ce soit ce que fait miniaudio au changement de sortie (son code C n'a pas été relu, pas encore d'essai avec un vrai appareil).
+- **Pistes écartées** : aucune.
+- **Résolution** : classe `Peripherique` qui garde le générateur à l'arrêt ; surveillance qui rouvre la sortie si elle ne demande plus rien depuis 1 s, et abandonne après 10 s sans sortie. Vérifié aussi sur WASAPI avec du silence.
+- **Statut** : résolu, essai avec de vrais appareils à faire.
+- **À retenir** : un rappel de fin qui dépend du périphérique doit être doublé d'une surveillance.
+
+**Bilan** (suite) : changement de sortie audio corrigé et fenêtre de mise à jour ajoutée ; les deux attendent un essai réel.
