@@ -9,9 +9,9 @@ section « État courant » et la met à jour avant de s'arrêter.
 | Champ | Valeur |
 |---|---|
 | Étape en cours | Aucune |
-| Statut de l'étape | Étape 12 terminée, 0.1.4 prête : étiquette `v0.1.4` en attente de l'accord de l'utilisateur ; étape 10 toujours en attente du dépôt de la demande SignPath |
+| Statut de l'étape | Étape 12 terminée, 0.1.4 publiée ; étape 10 toujours en attente du dépôt de la demande SignPath |
 | Dernière étape terminée | Étape 12 : lecture en flux, mise à jour visible, sortie audio (version 0.1.4) |
-| Prochaine action | Accord de l'utilisateur pour l'étiquette `v0.1.4`. Essai de la version ARM sur un PC ARM par l'utilisateur ou un tiers ; la demande SignPath (`installer/signpath/DEMANDE.md`) reste à déposer quand say4win aura de l'usage |
+| Prochaine action | Faire connaître say4win ; essai de la version ARM sur un PC ARM par l'utilisateur ou un tiers ; la demande SignPath (`installer/signpath/DEMANDE.md`) reste à déposer quand say4win aura de l'usage |
 | Points bloquants | Aucun. Version ARM64 non essayée sur un PC ARM physique |
 | Prochaine version | Voir « À faire pour la prochaine version » (passages délimités) |
 
@@ -298,7 +298,7 @@ le 17 décembre 2026 : un exécutable Intel et un exécutable ARM par la CI).
 
 ### Étape 12 : version 0.1.4
 
-Statut : **Terminée, étiquette `v0.1.4` en attente de l'accord de l'utilisateur** (ouverte
+Statut : **Terminée, étiquette `v0.1.4` posée avec l'accord de l'utilisateur** (ouverte
 le 29 décembre 2026 avec son feu vert, en commençant par la latence).
 
 - [x] Délai décomposé : sur 94 lectures du journal, 2,9 s en médiane, dont 0,3 s de capture
@@ -362,6 +362,10 @@ qui reproduit le problème.
 ## Journal
 
 Entrées les plus récentes en haut : date, étape, ce qui a été fait, commit.
+
+- **2026-12-29** : publication de 0.1.4, avec l'accord explicite de l'utilisateur (étiquette
+  sur aa07878). Notes en français et en anglais, avec un lien vers la politique de signature.
+  Empreintes des fichiers publiés vérifiées ; une 0.1.3 voit la mise à jour.
 
 - **2026-12-29** : étape 12 terminée, version 0.1.4 préparée à la demande de l'utilisateur
   (lecture en flux, fenêtre et notification de mise à jour, changement de sortie audio).
